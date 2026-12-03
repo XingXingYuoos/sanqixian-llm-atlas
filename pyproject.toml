@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT (code) / CC-BY-NC-SA-4.0 (data)" }
 authors = [
-  { name = "Jinyang", url = "https://sanqixian.com" }
+  { name = "Jinyang" }
 ]
 keywords = ["llm", "transformer", "kv-cache", "vram", "mla", "gqa", "moe", "inference", "architecture"]
 classifiers = [
