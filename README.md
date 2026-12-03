@@ -172,4 +172,5 @@ We actively welcome community PRs — see **[CONTRIBUTING.md](CONTRIBUTING.md)**
 ## Dual License
 
 - **Source Code (`src/`, `tests/`)**: Licensed under the **MIT License** ([LICENSE-CODE](LICENSE-CODE)).
-- **Knowledge Base Data & Docs (`data/`, `docs/`)**: Licensed under **CC BY-NC-SA 4.0** ([LICENSE-DATA](LICENSE-DATA)) — free for personal study, research, and non-commercial sharing with attribution to [sanqixian.com](https://sanqixian.com); commercial redistribution requires written permission.
+- **Knowledge Base Data & Docs (`data/`, `docs/`)**: Licensed under **CC BY-NC-SA 4.0** ([LICENSE-DATA](LICENSE-DATA)) — free for personal study, research, and non-commercial sharing with attribution to [sanqixian.com](https://sanqixian.com); commercial redistribution requires written permission. 
+
