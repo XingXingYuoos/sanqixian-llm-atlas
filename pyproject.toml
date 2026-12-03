@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sqx-atlas"
+version = "1.0.0"
+description = "Config- and paper-verified LLM architecture knowledge base, KV-Cache math, and VRAM/bandwidth roofline estimator."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT (code) / CC-BY-NC-SA-4.0 (data)" }
+authors = [
+  { name = "Jinyang", url = "https://sanqixian.com" }
+]
+keywords = ["llm", "transformer", "kv-cache", "vram", "mla", "gqa", "moe", "inference", "architecture"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://sanqixian.com"
+Repository = "https://github.com/lijinyang439-arch/sanqixian-llm-atlas"
+Issues = "https://github.com/lijinyang439-arch/sanqixian-llm-atlas/issues"
+
+[project.scripts]
+sqx-vram = "sqx_atlas.vram_estimator:main"
+sqx-kv = "sqx_atlas.kv_cache:main"
+sqx-validate = "sqx_atlas.validator:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,485 @@
+{
+  "metadata": {
+    "name": "Sanqixian LLM Glossary & Core Mathematical Formulas",
+    "glossary_count": 32,
+    "formula_count": 10,
+    "license": "CC-BY-NC-SA-4.0",
+    "online_platform": "https://sanqixian.com/#/reference?tab=formulas"
+  },
+  "formulas": [
+    {
+      "id": "f-attn",
+      "no": "EQ. 01",
+      "title_zh": "缩放点积自注意力",
+      "category": "架构核心",
+      "expression": "Attention(Q, K, V) = softmax( (Q · Kᵀ) / √d_k + M ) · V",
+      "variables": [
+        {
+          "symbol": "Q, K, V",
+          "description_zh": "由输入隐状态分别线性投影得到的查询、键、值矩阵"
+        },
+        {
+          "symbol": "√d_k",
+          "description_zh": "单头维度开方缩放因子，防止维度较大时点积方差暴涨导致 softmax 梯度饱和"
+        },
+        {
+          "symbol": "M",
+          "description_zh": "因果上三角掩码矩阵（未来位置为 −∞，历史与当前位置为 0）"
+        }
+      ],
+      "intuition_zh": "时间与显存复杂度随序列长度 N 呈 O(N²) 增长，这正是 FlashAttention、GQA/MLA 与混合线性注意力攻关的根本出发点。"
+    },
+    {
+      "id": "f-kv",
+      "no": "EQ. 02",
+      "title_zh": "标准 GQA / MHA 单 Token KV 缓存字节数",
+      "category": "显存算账",
+      "expression": "Bytes_KV / token = 2 × L × n_kv × d_head × b_dtype",
+      "variables": [
+        {
+          "symbol": "2",
+          "description_zh": "同时缓存 Key 与 Value 两个张量"
+        },
+        {
+          "symbol": "L",
+          "description_zh": "采用标准注意力的 Transformer 层数"
+        },
+        {
+          "symbol": "n_kv × d_head",
+          "description_zh": "每层 KV 头数乘单头维度（MHA 时 n_kv = n_q；GQA 时显著缩小）"
+        },
+        {
+          "symbol": "b_dtype",
+          "description_zh": "每元素字节数（BF16/FP16 为 2 字节，FP8/INT8 为 1 字节）"
+        }
+      ],
+      "intuition_zh": "总 KV 显存 = 单 Token 字节数 × 上下文长度 S × 并发批大小 B。用 128K 上下文与 32 并发一乘，就能立刻看出是否撑爆单卡 80 GB 显存。"
+    },
+    {
+      "id": "f-mla",
+      "no": "EQ. 03",
+      "title_zh": "DeepSeek MLA 单 Token 压缩缓存字节数",
+      "category": "注意力压缩",
+      "expression": "Bytes_MLA / token = L × (d_c + d_rope) × b_dtype",
+      "variables": [
+        {
+          "symbol": "d_c",
+          "description_zh": "低秩联合压缩潜向量维度（DeepSeek-V2/V3 中为 512）"
+        },
+        {
+          "symbol": "d_rope",
+          "description_zh": "解耦携带旋转位置编码的共享键维度（DeepSeek-V2/V3 中为 64）"
+        },
+        {
+          "symbol": "L, b_dtype",
+          "description_zh": "网络层数与缓存精度字节数（无需再乘 2 或注意力头数）"
+        }
+      ],
+      "intuition_zh": "因为 K 与 V 共享同一压缩潜向量 c_KV，单 token 缓存与注意力头数彻底解耦，在 DeepSeek-V3（61 层 BF16）下仅约 68.6 KiB/token。"
+    },
+    {
+      "id": "f-scaling",
+      "no": "EQ. 04",
+      "title_zh": "Transformer 稠密模型预训练算力近似与 Chinchilla 比例",
+      "category": "规模定律",
+      "expression": "C ≈ 6 · N · D     |     D_opt ≈ 20 · N",
+      "variables": [
+        {
+          "symbol": "C",
+          "description_zh": "预训练总浮点运算量（FLOPs），前向约 2ND，反向约 4ND"
+        },
+        {
+          "symbol": "N",
+          "description_zh": "非嵌入激活参数量（MoE 模型按每 token 激活参数计）"
+        },
+        {
+          "symbol": "D",
+          "description_zh": "预训练阶段消耗的总词元数（Tokens）"
+        }
+      ],
+      "intuition_zh": "给定算力预算，Chinchilla 约按 20 token/参数分配可获最低训练损失；但生产小模型（如 7B–32B）为压低线上推理费用，通常会过训练至 100–500+ token/参数。"
+    },
+    {
+      "id": "f-temp",
+      "no": "EQ. 05",
+      "title_zh": "带温度缩放的采样概率分布",
+      "category": "解码采样",
+      "expression": "P(y_i) = exp(z_i / T) / Σ_j exp(z_j / T)",
+      "variables": [
+        {
+          "symbol": "z_i",
+          "description_zh": "语言模型输出头对词表中第 i 个候选词元给出的未归一化对数几率（Logit）"
+        },
+        {
+          "symbol": "T",
+          "description_zh": "温度超参数（T → 0 退化为贪心选最大值；T = 1 保持原始分布；T > 1 拉平概率）"
+        }
+      ],
+      "intuition_zh": "温度只重塑相对差距、不改变词元排序；配合 Top-p（保留累积概率恰超 p 的最小前缀集合）即可在保持创意的同时砍掉长尾低质词。"
+    },
+    {
+      "id": "f-rope",
+      "no": "EQ. 06",
+      "title_zh": "RoPE 旋转位置编码相对位置不变性",
+      "category": "位置编码",
+      "expression": "(R_m · q)ᵀ (R_n · k) = qᵀ · R_{n − m} · k",
+      "variables": [
+        {
+          "symbol": "R_m, R_n",
+          "description_zh": "作用在位置 m 与 n 上的分块二维正交旋转矩阵，频率按 θ_i = base^(−2i/d) 递减"
+        },
+        {
+          "symbol": "n − m",
+          "description_zh": "两个词元之间的相对位置偏移量"
+        }
+      ],
+      "intuition_zh": "不同维度的旋转周期构成类似时钟「秒针到时针」的多尺度标尺；扩展超长上下文时，YaRN 等方法本质是调大旋转基底或分频插值。"
+    },
+    {
+      "id": "f-lora",
+      "no": "EQ. 07",
+      "title_zh": "LoRA 低秩旁路微调与零开销推理合并",
+      "category": "参数高效微调",
+      "expression": "h = W_0 x + (α / r) · B A x     (A ∈ ℝ^{r×d}, B ∈ ℝ^{k×r}, r ≪ min(d, k))",
+      "variables": [
+        {
+          "symbol": "W_0",
+          "description_zh": "完全冻结的预训练原始权重矩阵"
+        },
+        {
+          "symbol": "A, B",
+          "description_zh": "可训练低秩分解矩阵，通常 A 高斯初始化、B 全零初始化保证起点恒等"
+        },
+        {
+          "symbol": "r, α",
+          "description_zh": "低秩维数（常取 8–64）与缩放系数"
+        }
+      ],
+      "intuition_zh": "训练时仅需为极少量参数保存优化器状态（省下 60%–80% 显存）；上线前直接把 (α/r)BA 加回 W_0，推理零额外延迟。"
+    },
+    {
+      "id": "f-dpo",
+      "no": "EQ. 08",
+      "title_zh": "直接偏好优化（DPO）目标函数",
+      "category": "对齐优化",
+      "expression": "L_DPO = − E[ log σ( β log(π_θ(y_w|x)/π_ref(y_w|x)) − β log(π_θ(y_l|x)/π_ref(y_l|x)) ) ]",
+      "variables": [
+        {
+          "symbol": "y_w, y_l",
+          "description_zh": "同一提示 x 下的人类偏好胜出回答（chosen）与落败回答（rejected）"
+        },
+        {
+          "symbol": "π_θ, π_ref",
+          "description_zh": "待优化策略模型与冻结参考基线模型"
+        },
+        {
+          "symbol": "β",
+          "description_zh": "控制偏离参考模型 KL 惩罚强度的温度系数（常取 0.1–0.5）"
+        }
+      ],
+      "intuition_zh": "本质是增大「好回答相对参考模型的对数几率提升」与「坏回答相对提升」之差，无需训练独立奖励网络即可实现稳定偏好对齐。"
+    },
+    {
+      "id": "f-grpo",
+      "no": "EQ. 09",
+      "title_zh": "GRPO 组内相对优势估计",
+      "category": "推理强化学习",
+      "expression": "A_i = ( r_i − mean({r_1,…,r_G}) ) / ( std({r_1,…,r_G}) + ε )",
+      "variables": [
+        {
+          "symbol": "G",
+          "description_zh": "针对同一道题并行采样出的候选完整轨迹组大小（如 8–64 条）"
+        },
+        {
+          "symbol": "r_i",
+          "description_zh": "第 i 条轨迹由判题器/格式校验器给出的标量奖励"
+        },
+        {
+          "symbol": "A_i",
+          "description_zh": "该轨迹的标准化组内相对优势，直接用于裁剪策略梯度更新"
+        }
+      ],
+      "intuition_zh": "当一组回答全对或全错时方差为零、梯度自动退火，避免了价值网络估计失真，也解释了为何 GRPO 依赖难度适中的「可区分题池」。"
+    },
+    {
+      "id": "f-tpot",
+      "no": "EQ. 10",
+      "title_zh": "Decode 单步理论延迟下界（显存带宽视角）",
+      "category": "推理性能",
+      "expression": "TPOT_min ≈ ( Bytes_ActiveWeights + Bytes_TotalKV ) / BW_HBM",
+      "variables": [
+        {
+          "symbol": "Bytes_ActiveWeights",
+          "description_zh": "单步解码需从显存读入的激活权重字节数（MoE 仅计实际激活的专家子集）"
+        },
+        {
+          "symbol": "Bytes_TotalKV",
+          "description_zh": "当前批内所有并发请求的历史 KV 缓存总字节数"
+        },
+        {
+          "symbol": "BW_HBM",
+          "description_zh": "显卡高带宽显存的有效实测带宽（如 H100 SXM 理论 3.35 TB/s，实测约 2.2–2.6 TB/s）"
+        }
+      ],
+      "intuition_zh": "这是推理工程师做性能诊断的第一条尺子：若单步延迟逼近该下界，优化方向不是换更快算子，而是减量化比特、压缩 KV 或引入投机解码。"
+    }
+  ],
+  "glossary": [
+    {
+      "term_zh": "词元与 BPE 分词",
+      "term_en": "Token / Byte-Pair Encoding",
+      "category": "架构与注意力",
+      "definition_zh": "将原始文本按高频字节/子词合并规则切分为离散整数编号的过程，是大模型读写与计费的最小原子单元。",
+      "intuition_zh": "英文高频词通常占 1 个 token，中文常见字在多语种词表下通常占 1–2 个 token，词表越偏重英文则中文同等篇幅耗费越多窗口。",
+      "online_url": "https://sanqixian.com/#/labs?tab=tokenizer"
+    },
+    {
+      "term_zh": "自注意力与因果掩码",
+      "term_en": "Causal Self-Attention",
+      "category": "架构与注意力",
+      "definition_zh": "计算序列中每个位置与所有历史位置的相关性权重，并用上三角负无穷掩码禁止模型偷看未来词元。",
+      "intuition_zh": "训练时可把整篇长文一次并行算完，推理生成时则只看已输出的前文逐字续写。",
+      "online_url": "https://sanqixian.com/#/labs?tab=attention"
+    },
+    {
+      "term_zh": "旋转位置编码",
+      "term_en": "RoPE (Rotary Position Embedding)",
+      "category": "架构与注意力",
+      "definition_zh": "在复平面内按位置索引旋转 Query 与 Key 向量，使两者点积自然编码相对位置差。",
+      "intuition_zh": "相比直接加绝对位置向量，RoPE 更利于通过频率插值（如 YaRN）扩展至百万级长上下文。",
+      "online_url": "https://sanqixian.com/#/reference?tab=formulas"
+    },
+    {
+      "term_zh": "分组查询注意力",
+      "term_en": "GQA (Grouped-Query Attention)",
+      "category": "架构与注意力",
+      "definition_zh": "让多个 Query 头共享同一组 Key/Value 头，在多头注意力（MHA）与单键值头（MQA）间取得折中。",
+      "intuition_zh": "典型如 64 个 Q 头配 8 个 KV 头，即可将单 token KV 显存直接压低至原来的 1/8。",
+      "online_url": "https://sanqixian.com/#/tech/gqa"
+    },
+    {
+      "term_zh": "多头潜在注意力",
+      "term_en": "MLA (Multi-Head Latent Attention)",
+      "category": "架构与注意力",
+      "definition_zh": "先将每步的 Key/Value 联合低秩压缩为极小潜向量缓存，计算注意力时再经矩阵吸收还原。",
+      "intuition_zh": "解耦了注意力表达头数与 KV 显存开销，在 DeepSeek-V2/V3 中压掉超过 90% 缓存占用。",
+      "online_url": "https://sanqixian.com/#/tech/mla"
+    },
+    {
+      "term_zh": "混合线性注意力",
+      "term_en": "Hybrid Linear / SSM Attention",
+      "category": "架构与注意力",
+      "definition_zh": "把大部分网络层替换为固定状态大小的线性注意力或状态空间层（如 Gated DeltaNet / Mamba-2），仅隔数层保留全注意力。",
+      "intuition_zh": "线性层不累积随长度增长的 KV 缓存，少数全注意力层负责守住精确回查能力。",
+      "online_url": "https://sanqixian.com/#/tech/hybrid-linear"
+    },
+    {
+      "term_zh": "稀疏混合专家",
+      "term_en": "Sparse MoE (Mixture of Experts)",
+      "category": "架构与注意力",
+      "definition_zh": "将单一庞大前馈网络拆分为数十至数百个专家子网，路由器为每个 token 仅挑出少量专家参与计算。",
+      "intuition_zh": "解耦了「总参数知识容量」与「单步计算量」，但部署时仍须把全部专家权重装入显存。",
+      "online_url": "https://sanqixian.com/#/tech/moe"
+    },
+    {
+      "term_zh": "RMSNorm 与 SwiGLU",
+      "term_en": "Root Mean Square Norm / SwiGLU FFN",
+      "category": "架构与注意力",
+      "definition_zh": "现代解码器标配的归一化与门控前馈激活组合，省略均值中心化并用门控逐元素相乘增强非线性表达。",
+      "intuition_zh": "几乎所有 Llama、Qwen、DeepSeek 与 Gemma 开放权重均以 Pre-RMSNorm + SwiGLU 为主干积木。",
+      "online_url": "https://sanqixian.com/#/kb"
+    },
+    {
+      "term_zh": "规模定律",
+      "term_en": "Scaling Laws (Kaplan / Chinchilla)",
+      "category": "训练与微调",
+      "definition_zh": "描述预训练交叉熵损失随模型参数量 N、数据词元量 D 与总算力 C 呈平滑幂律下降的经验规律。",
+      "intuition_zh": "Chinchilla 给出训练算力最优比约 20 token/参数；为省推理成本，现代小模型常故意过训练至数百 token/参数。",
+      "online_url": "https://sanqixian.com/#/tech/t3"
+    },
+    {
+      "term_zh": "多词元预测",
+      "term_en": "MTP (Multi-Token Prediction)",
+      "category": "训练与微调",
+      "definition_zh": "训练时在每一步不仅预测紧邻的下一个 token，还串联轻量预测头同时预测未来第 2、第 3 个 token。",
+      "intuition_zh": "既给主干提供更密集的训练监督信号，又可在推理阶段直接复用预测头执行投机解码提速。",
+      "online_url": "https://sanqixian.com/#/tech/mtp"
+    },
+    {
+      "term_zh": "FP8 混合精度训练",
+      "term_en": "FP8 Mixed-Precision Training",
+      "category": "训练与微调",
+      "definition_zh": "在矩阵乘累加环节引入 8 比特浮点表示，配合细粒度分块缩放与高精度主权重累加来控制数值下溢。",
+      "intuition_zh": "将计算吞吐翻倍并压低激活显存，但须精细处理离群激活值以防训练发散。",
+      "online_url": "https://sanqixian.com/#/tech/fp8"
+    },
+    {
+      "term_zh": "低秩适配微调",
+      "term_en": "LoRA / QLoRA",
+      "category": "训练与微调",
+      "definition_zh": "冻结原权重矩阵 W，仅学习低秩增量 ΔW = B·A；QLoRA 进一步把冻结底座量化至 4-bit NF4。",
+      "intuition_zh": "单张消费级或单卡 80GB 显卡即可微调数十亿至七百亿模型，且合并后不增加推理延迟。",
+      "online_url": "https://sanqixian.com/#/tech/eval-finetune-matrix"
+    },
+    {
+      "term_zh": "有监督微调与灾难性遗忘",
+      "term_en": "SFT & Catastrophic Forgetting",
+      "category": "训练与微调",
+      "definition_zh": "用高质量指令-回答对调整预训练基座的过程；若领域数据过窄或步数过大，会冲刷原有通用能力。",
+      "intuition_zh": "SFT 擅长教会模型「如何按格式作答」，但不适合拿来高频灌输实时变动的新闻事实。",
+      "online_url": "https://sanqixian.com/#/tech/eval-finetune-matrix"
+    },
+    {
+      "term_zh": "人类反馈强化学习",
+      "term_en": "RLHF (Reinforcement Learning from Human Feedback)",
+      "category": "对齐与推理",
+      "definition_zh": "收集人类偏好排序训练奖励模型，再用策略梯度算法引导模型生成更符合人类意图的回复。",
+      "intuition_zh": "把「只管流畅续写」的基座模型雕琢成「遵循指令、诚实且拒绝有害请求」的对话助手。",
+      "online_url": "https://sanqixian.com/#/tech/t5"
+    },
+    {
+      "term_zh": "直接偏好优化",
+      "term_en": "DPO (Direct Preference Optimization)",
+      "category": "对齐与推理",
+      "definition_zh": "跳过显式奖励模型与在线采样，直接用成对好/坏样本的似然比优化策略模型。",
+      "intuition_zh": "实现简单、显存友好，但在离线静态数据上容易受分布偏移限制，常与在线迭代结合。",
+      "online_url": "https://sanqixian.com/#/reference?tab=formulas"
+    },
+    {
+      "term_zh": "组相对策略优化",
+      "term_en": "GRPO (Group Relative Policy Optimization)",
+      "category": "对齐与推理",
+      "definition_zh": "对同一问题采样一组输出，直接以组内奖励均值与标准差归一化计算相对优势，砍掉庞大价值模型。",
+      "intuition_zh": "大幅释放大规模强化学习显存，成为可验证推理任务训练的核心引擎。",
+      "online_url": "https://sanqixian.com/#/tech/grpo"
+    },
+    {
+      "term_zh": "可验证奖励强化学习",
+      "term_en": "RLVR (RL with Verifiable Rewards)",
+      "category": "对齐与推理",
+      "definition_zh": "围绕数学判题器、代码单元测试等客观程序化验收信号而非主观打分开展强化学习。",
+      "intuition_zh": "消除人类奖励模型易被钻空子（Reward Hacking）的顽疾，催生模型自发检验与回溯能力。",
+      "online_url": "https://sanqixian.com/#/tech/t10"
+    },
+    {
+      "term_zh": "测试时算力扩展",
+      "term_en": "Test-Time Compute Scaling",
+      "category": "对齐与推理",
+      "definition_zh": "不再只靠扩大训练参数，而是允许模型在作答阶段投入更长思维链与多次验证换取更高准确率。",
+      "intuition_zh": "用「多想 30 秒」替代「把模型再扩大十倍」，彻底改变了难题求解的性价比曲线。",
+      "online_url": "https://sanqixian.com/#/tech/hybrid-thinking"
+    },
+    {
+      "term_zh": "键值缓存",
+      "term_en": "KV Cache",
+      "category": "部署与显存",
+      "definition_zh": "自回归解码过程中缓存在显存里的历史所有层 Key 与 Value 向量，避免每吐一个字都重算前文。",
+      "intuition_zh": "随层数、KV 头数、上下文长度与并发批大小线性暴涨，是长上下文高并发部署的第一显存杀手。",
+      "online_url": "https://sanqixian.com/#/labs?tab=vram"
+    },
+    {
+      "term_zh": "预填充与解码阶段",
+      "term_en": "Prefill vs Decode",
+      "category": "部署与显存",
+      "definition_zh": "一次生成请求的两个截然不同物理阶段：Prefill 并行吃进全输入（算力受限），Decode 串行吐新字（带宽受限）。",
+      "intuition_zh": "前者决定用户等多久看到第一个字（TTFT），后者决定后续文字每秒蹦多快（TPOT）。",
+      "online_url": "https://sanqixian.com/#/tech/serving-systems"
+    },
+    {
+      "term_zh": "分页注意力",
+      "term_en": "PagedAttention",
+      "category": "部署与显存",
+      "definition_zh": "将每个请求的 KV 缓存拆成定长物理块按需分配，通过块表映射逻辑连续序列，杜绝预分配碎片。",
+      "intuition_zh": "类似操作系统的虚拟内存分页，让同一张显卡能同时塞下数倍于传统方案的并发会话。",
+      "online_url": "https://sanqixian.com/#/tech/serving-systems"
+    },
+    {
+      "term_zh": "连续批处理",
+      "term_en": "Continuous Batching",
+      "category": "部署与显存",
+      "definition_zh": "在迭代步级别动态调度请求：批内任一序列生成完毕立即腾位给新请求，无需等待最长序列结束。",
+      "intuition_zh": "相比静态批处理把整批人绑在同一班车上等最慢的乘客，显著提高 GPU 利用率。",
+      "online_url": "https://sanqixian.com/#/tech/serving-systems"
+    },
+    {
+      "term_zh": "权重量化与 KV 量化",
+      "term_en": "Quantization (FP8 / INT8 / INT4)",
+      "category": "部署与显存",
+      "definition_zh": "用更低比特数值格式存储权重与缓存（如 AWQ、GPTQ、FP8），以极小精度代价大幅压缩显存与带宽。",
+      "intuition_zh": "解码阶段瓶颈在显存搬运，因此把权重从 16-bit 压到 4-bit 不仅省卡，还直接换来吐字加速。",
+      "online_url": "https://sanqixian.com/#/labs?tab=vram"
+    },
+    {
+      "term_zh": "投机解码",
+      "term_en": "Speculative Decoding",
+      "category": "部署与显存",
+      "definition_zh": "用轻量草稿模型或 MTP 头快猜多个 token，由目标大模型单次并行验证并以拒绝采样保证数学无损。",
+      "intuition_zh": "相当于秘书先拟初稿、主审一次批改多段，只要命中率够高就能成倍压低端到端延迟。",
+      "online_url": "https://sanqixian.com/#/tech/serving-systems"
+    },
+    {
+      "term_zh": "前缀缓存复用",
+      "term_en": "Prefix / Prompt Caching",
+      "category": "部署与显存",
+      "definition_zh": "将多个请求共用的相同开头提示词（系统指令、长文档）对应的 KV 缓存持久化复用。",
+      "intuition_zh": "提示词工程中务必把静态内容放前面、动态变量放末尾，否则微小改动就会令整段缓存失效。",
+      "online_url": "https://sanqixian.com/#/tech/rag-context-engineering"
+    },
+    {
+      "term_zh": "温度与核采样",
+      "term_en": "Temperature / Top-p / Top-k",
+      "category": "部署与显存",
+      "definition_zh": "解码阶段调控候选词概率分布锐度与截断集合的超参数，决定生成结果的确定性与多样性。",
+      "intuition_zh": "低温（0.0–0.3）适合代码与严谨抽取；高温配合 Top-p 适合发散创作，但过高会诱发胡言乱语。",
+      "online_url": "https://sanqixian.com/#/labs?tab=sampling"
+    },
+    {
+      "term_zh": "检索增强生成",
+      "term_en": "RAG (Retrieval-Augmented Generation)",
+      "category": "智能体与检索",
+      "definition_zh": "先从外部文档库经关键词/向量混合检索与重排序获取证据片段，再注入上下文辅助模型忠实作答。",
+      "intuition_zh": "给闭卷考试的大模型配上一台可即时更新、按权限隔离的开卷资料检索台。",
+      "online_url": "https://sanqixian.com/#/tech/rag-context-engineering"
+    },
+    {
+      "term_zh": "函数调用与工具编排",
+      "term_en": "Function Calling & Tool Use",
+      "category": "智能体与检索",
+      "definition_zh": "模型按预定义 Schema 输出结构化工具调用请求，由外围宿主程序在沙盒中执行并回填观察结果。",
+      "intuition_zh": "牢记边界：模型只产出调用意图，真正读写文件、查库或调接口的是外围软件编排层。",
+      "online_url": "https://sanqixian.com/#/tech/agent-orchestration"
+    },
+    {
+      "term_zh": "模型上下文协议",
+      "term_en": "MCP (Model Context Protocol)",
+      "category": "智能体与检索",
+      "definition_zh": "开放的标准通信协议，用于统一连接大模型客户端与外部工具服务器、数据源及提示模板。",
+      "intuition_zh": "相当于智能体世界的通用接口插座，一套工具服务可被不同客户端即插即用。",
+      "online_url": "https://sanqixian.com/#/tech/agent-orchestration"
+    },
+    {
+      "term_zh": "基准污染",
+      "term_en": "Benchmark Contamination",
+      "category": "评测与基准",
+      "definition_zh": "公开评测题及其变体泄漏进模型训练语料，造成榜单分数虚高而真实新任务表现落差巨大的现象。",
+      "intuition_zh": "看待高分旧榜必须保持克制，应优先核查动态防污染基准（如 LiveBench）与自有业务验证集。",
+      "online_url": "https://sanqixian.com/#/tech/eval-finetune-matrix"
+    },
+    {
+      "term_zh": "Pass@k 与 Cons@k",
+      "term_en": "Sampling Pass Rate vs Majority Vote",
+      "category": "评测与基准",
+      "definition_zh": "Pass@k 衡量独立采样 k 次至少有一次通过测试的概率；Cons@k 衡量 k 次采样取多数投票的准确率。",
+      "intuition_zh": "横向对比模型报告时必须对齐 k 值与思考预算，绝不可把 Cons@64 直接和 Pass@1 混为一谈。",
+      "online_url": "https://sanqixian.com/#/reference?tab=formulas"
+    },
+    {
+      "term_zh": "模型自动裁判偏差",
+      "term_en": "LLM-as-a-Judge Bias",
+      "category": "评测与基准",
+      "definition_zh": "使用强模型为候选回答打分时常见的位置偏好、冗长偏好与偏爱同源模型风格等系统误差。",
+      "intuition_zh": "自动化评测必须做 A/B 顺序对调与人工金标抽检校准，切忌盲信单一模型打分。",
+      "online_url": "https://sanqixian.com/#/tech/eval-finetune-matrix"
+    }
+  ]
+}

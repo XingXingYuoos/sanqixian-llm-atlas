@@ -1,0 +1,23 @@
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+
+Copyright (c) 2026 Jinyang (Sanqixian · Model Atlas — https://sanqixian.com)
+
+This license applies to all structured knowledge base files and reference documents
+located under `data/` and `docs/` in this repository.
+
+You are free to:
+- Share: copy and redistribute the material in any medium or format.
+- Adapt: remix, transform, and build upon the material.
+
+Under the following terms:
+- Attribution: You must give appropriate credit to "Sanqixian · Model Atlas (https://sanqixian.com)",
+  provide a link to the license, and indicate if changes were made.
+- NonCommercial: You may not use the material for commercial purposes (including paid courses,
+  commercial SaaS mirrors, or repackaged paid datasets) without prior written permission.
+- ShareAlike: If you remix, transform, or build upon the material, you must distribute your
+  contributions under the same license as the original.
+
+Full canonical legal code:
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+Source code under `src/` and `tests/` is separately licensed under the MIT License (see `LICENSE-CODE`).
