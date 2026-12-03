@@ -1,0 +1,28 @@
+name: Model Parameter Correction / Addition
+description: Report a config.json discrepancy or propose a newly released open-weight LLM for the verified knowledge base.
+title: "[Model KB] "
+labels: ["enhancement", "good first issue"]
+body:
+  - type: input
+    id: model-key
+    attributes:
+      label: Model Name & Slug Key
+      description: e.g. deepseek-v4 or qwen3-next-80b-a3b
+      placeholder: model-slug-key
+    validations:
+      required: true
+  - type: input
+    id: source-url
+    attributes:
+      label: Primary Source URL (config.json / arXiv paper / official model card)
+      description: Only official primary sources are accepted.
+      placeholder: https://huggingface.co/.../blob/main/config.json
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Disputed or Proposed Fields
+      description: List exact layers, hidden size, Q/KV heads, MLA d_c, MoE routed/active experts, context length, or BF16 per-token KV bytes.
+    validations:
+      required: true

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lijinyang439-arch/sanqixian-llm-atlas/actions/workflows/ci.yml"><img src="https://github.com/lijinyang439-arch/sanqixian-llm-atlas/actions/workflows/ci.yml/badge.svg" alt="CI Status"></a>
+  <a href="https://github.com/XingXingYuoos/sanqixian-llm-atlas/actions/workflows/ci.yml"><img src="https://github.com/XingXingYuoos/sanqixian-llm-atlas/actions/workflows/ci.yml/badge.svg" alt="CI Status"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/Verified%20Models-154%20(136%20VRAM)-0C6E54" alt="154 Verified Models">
   <img src="https://img.shields.io/badge/Code-MIT-blue" alt="Code MIT">
@@ -37,7 +37,7 @@ In LLM engineering and interview prep, second-hand blog posts frequently mix up 
 Zero third-party runtime dependencies (pure Python 3.10+ standard library):
 
 ```bash
-git clone https://github.com/lijinyang439-arch/sanqixian-llm-atlas.git
+git clone https://github.com/XingXingYuoos/sanqixian-llm-atlas.git
 cd sanqixian-llm-atlas
 pip install --no-build-isolation -e .
 ```
@@ -154,9 +154,18 @@ For full derivations and all 10 formula cards, see [data/glossary_and_formulas.m
 
 ## Contributing & Corrections
 
-Spot a newer `config.json`, a newly released flagship architecture, or an inaccurate KV-cache citation?
-- Open an **[Issue](https://github.com/lijinyang439-arch/sanqixian-llm-atlas/issues)** with the model key and primary-source link (official paper, model card, or HuggingFace `config.json`).
+Spot a newer `config.json`, a newly released flagship architecture, a new GPU spec, or an inaccurate KV-cache citation?
+We actively welcome community PRs — see **[CONTRIBUTING.md](CONTRIBUTING.md)** for our 4-step workflow and browse open **[`good first issue`](https://github.com/XingXingYuoos/sanqixian-llm-atlas/labels/good%20first%20issue)** tasks!
+
+- Open an **[Issue](https://github.com/XingXingYuoos/sanqixian-llm-atlas/issues)** with the model key and primary-source link (official paper, model card, or HuggingFace `config.json`).
 - Or submit a **Pull Request** — GitHub Actions automatically verifies all schema contracts, physical invariants, and unit tests.
+- Every merged contribution is credited below and acknowledged on [sanqixian.com](https://sanqixian.com).
+
+### Contributors
+
+<a href="https://github.com/XingXingYuoos/sanqixian-llm-atlas/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=XingXingYuoos/sanqixian-llm-atlas" alt="Contributors" />
+</a>
 
 ---
 

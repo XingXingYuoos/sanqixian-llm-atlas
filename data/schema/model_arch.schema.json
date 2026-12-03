@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/lijinyang439-arch/sanqixian-llm-atlas/blob/main/data/schema/model_arch.schema.json",
+  "$id": "https://github.com/XingXingYuoos/sanqixian-llm-atlas/blob/main/data/schema/model_arch.schema.json",
   "title": "Sanqixian Verified LLM Architecture Knowledge Base",
   "description": "Schema for config- and paper-verified LLM architecture records. Undisclosed values MUST be null.",
   "type": "object",

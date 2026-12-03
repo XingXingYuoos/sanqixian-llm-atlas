@@ -20,4 +20,4 @@ Every pull request and push executes `python -m sqx_atlas.validator` and `tests/
 - Normalization of `"Not disclosed"` / `"未公开"` placeholders to JSON `null`.
 
 ## 4. Reporting Corrections
-If you spot a discrepancy against an official `config.json` or technical report, please open an issue at [Issues](https://github.com/lijinyang439-arch/sanqixian-llm-atlas/issues) with the model key, disputed field, and primary-source link.
+If you spot a discrepancy against an official `config.json` or technical report, please open an issue at [Issues](https://github.com/XingXingYuoos/sanqixian-llm-atlas/issues) with the model key, disputed field, and primary-source link.

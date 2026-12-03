@@ -26,8 +26,8 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://sanqixian.com"
-Repository = "https://github.com/lijinyang439-arch/sanqixian-llm-atlas"
-Issues = "https://github.com/lijinyang439-arch/sanqixian-llm-atlas/issues"
+Repository = "https://github.com/XingXingYuoos/sanqixian-llm-atlas"
+Issues = "https://github.com/XingXingYuoos/sanqixian-llm-atlas/issues"
 
 [project.scripts]
 sqx-vram = "sqx_atlas.vram_estimator:main"
