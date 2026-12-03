@@ -134,7 +134,7 @@ sanqixian-llm-atlas/
 | **154 Verified Model Architecture Specs** | Structured JSON + JSON Schema + CI Validator | Interactive SVG Architecture Plates + Search & Filters |
 | **136-Model VRAM & KV-Cache Calculator** | Python CLI & Library (`sqx_atlas`) | Interactive Sliders + Real-Time Stack Chart + Hardware Table |
 | **24 Landmark Papers · 32 Terms · 10 Formulas** | Clean Markdown + JSON ([glossary_and_formulas.md](data/glossary_and_formulas.md)) | Tracked Reading Checklist + Cross-Links to Models & Labs |
-| **49-Chapter R&D Stories & 173 Dilemma Cards** | — *(Protected Original Editorial Content)* | Full Interactive Reader + Highlight Bookmarks |
+| **49-Chapter R&D Stories & 147 Dilemma Cards** | — *(Protected Original Editorial Content)* | Full Interactive Reader + Highlight Bookmarks |
 | **10-Stage Curriculum & 24 Engineering Scenarios** | — *(Protected Assessment Bank)* | Interactive Quizzes, Mistake Book, 4D Radar & Cloud Sync |
 | **Side-by-Side Model Compare Studio** | — *(Web Workspace)* | Multi-Model Comparison Matrix + Shareable Links |
 
