@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Live Interactive Platform · 在线交互平台 (sanqixian.com)"
+    url: https://sanqixian.com
+    about: "Explore 154 interactive SVG architecture plates, full-component deep-dive workbenches, 49 chapters, 147 trade-off cards, and 136-model VRAM labs."
+  - name: "Verification & Evidence Policy · 核验铁律 (docs/verification_policy.md)"
+    url: https://github.com/XingXingYuoos/sanqixian-llm-atlas/blob/main/docs/verification_policy.md
+    about: "Read our primary-source hierarchy (config.json / arXiv / model card) and strict null-over-speculation rules before submitting model data."
+  - name: "Platform Architecture · 平台工程架构 (docs/platform_architecture.md)"
+    url: https://github.com/XingXingYuoos/sanqixian-llm-atlas/blob/main/docs/platform_architecture.md
+    about: "Review the 22-route Editorial Precision frontend, sqx-perf runtime layer, sqx-sfx Web Audio system, and Caddy + FastAPI + SQLite WAL architecture."

@@ -1,28 +1,58 @@
-name: Model Parameter Correction / Addition
-description: Report a config.json discrepancy or propose a newly released open-weight LLM for the verified knowledge base.
+name: "Model Parameter Correction / Addition · 模型参数纠错与增补"
+description: "Report a config.json discrepancy or propose a newly released open-weight LLM for the verified knowledge base."
 title: "[Model KB] "
 labels: ["enhancement", "good first issue"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Please cite **primary sources only** (`config.json`, official technical report / arXiv paper, or model card). Undisclosed attributes must be left as `null` per [`docs/verification_policy.md`](https://github.com/XingXingYuoos/sanqixian-llm-atlas/blob/main/docs/verification_policy.md).
+
+  - type: dropdown
+    id: submission-kind
+    attributes:
+      label: "Submission Type · 提交类型"
+      options:
+        - "Correct existing model parameter(s) · 现有模型参数勘误"
+        - "Add newly released open-weight model · 新增开源权重模型"
+        - "Update paper / formula / KV-Cache calculation · 论文、公式或 KV 显存校准"
+    validations:
+      required: true
+
   - type: input
     id: model-key
     attributes:
-      label: Model Name & Slug Key
-      description: e.g. deepseek-v4 or qwen3-next-80b-a3b
-      placeholder: model-slug-key
+      label: "Model Name & Slug Key · 模型名称与标识"
+      description: "Lowercase slug matching ^[a-z0-9-]+$ (e.g. deepseek-v3-2 or qwen3-next-80b-a3b)."
+      placeholder: "model-slug-key"
     validations:
       required: true
+
   - type: input
     id: source-url
     attributes:
-      label: Primary Source URL (config.json / arXiv paper / official model card)
-      description: Only official primary sources are accepted.
-      placeholder: https://huggingface.co/.../blob/main/config.json
+      label: "Primary Source URL · 一手权威来源链接 (config.json / arXiv / Model Card)"
+      description: "Only official primary sources are accepted. Secondary blog summaries or rumor threads cannot be merged."
+      placeholder: "https://huggingface.co/.../blob/main/config.json"
     validations:
       required: true
+
   - type: textarea
     id: details
     attributes:
-      label: Disputed or Proposed Fields
-      description: List exact layers, hidden size, Q/KV heads, MLA d_c, MoE routed/active experts, context length, or BF16 per-token KV bytes.
+      label: "Disputed or Proposed Fields · 勘误或新增字段详情"
+      description: "List exact layers, hidden size, Q/KV heads, MLA d_c / d_r, MoE routed/active experts, context length, or BF16 per-token KV bytes."
+      placeholder: |
+        - Field: ...
+        - Current value (if correction): ...
+        - Verified value from primary source: ...
     validations:
       required: true
+
+  - type: checkboxes
+    id: evidence-confirm
+    attributes:
+      label: "Verification Discipline · 核验确认"
+      options:
+        - label: "All proposed values come directly from the linked primary source; any undisclosed attribute is explicitly left as `null`."
+          required: true

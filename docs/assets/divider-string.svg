@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="24" viewBox="0 0 1200 24" role="img" aria-label="三七弦丝弦分隔线">
+  <defs>
+    <linearGradient id="str-left" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C5A567" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#C5A567" stop-opacity="0.28"/>
+      <stop offset="72%" stop-color="#C9A86A" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#D8B97B" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="str-right" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D8B97B" stop-opacity="0.82"/>
+      <stop offset="28%" stop-color="#C9A86A" stop-opacity="0.58"/>
+      <stop offset="78%" stop-color="#C5A567" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#C5A567" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="str-harm-left" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B89960" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#B89960" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#C9AA6C" stop-opacity="0.40"/>
+    </linearGradient>
+    <linearGradient id="str-harm-right" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C9AA6C" stop-opacity="0.40"/>
+      <stop offset="50%" stop-color="#B89960" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#B89960" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="node-glow" cx="600" cy="12" r="11.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6C57A" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#D4B577" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#E6C57A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Subtle central glow (strictly inside 24px height, zero clipping) -->
+  <circle cx="600" cy="12" r="11.5" fill="url(#node-glow)"/>
+
+  <!-- Primary antique gold silk strings -->
+  <line x1="20" y1="12" x2="574" y2="12" stroke="url(#str-left)" stroke-width="1"/>
+  <line x1="626" y1="12" x2="1180" y2="12" stroke="url(#str-right)" stroke-width="1"/>
+
+  <!-- Harmonic secondary fine arcs converging into center -->
+  <path d="M 240 9.4 Q 440 10.6 582 12" fill="none" stroke="url(#str-harm-left)" stroke-width="0.65"/>
+  <path d="M 240 14.6 Q 440 13.4 582 12" fill="none" stroke="url(#str-harm-left)" stroke-width="0.65"/>
+  <path d="M 618 12 Q 760 10.6 960 9.4" fill="none" stroke="url(#str-harm-right)" stroke-width="0.65"/>
+  <path d="M 618 12 Q 760 13.4 960 14.6" fill="none" stroke="url(#str-harm-right)" stroke-width="0.65"/>
+
+  <!-- Twin micro-dots flanking center -->
+  <circle cx="583" cy="12" r="1.4" fill="#C9A86A" fill-opacity="0.78"/>
+  <circle cx="617" cy="12" r="1.4" fill="#C9A86A" fill-opacity="0.78"/>
+
+  <!-- Center double-diamond emblem node -->
+  <polygon points="600,5.2 609.5,12 600,18.8 590.5,12" fill="none" stroke="#C9A86A" stroke-opacity="0.72" stroke-width="0.95"/>
+  <polygon points="600,8.2 604.6,12 600,15.8 595.4,12" fill="#D8B97B" fill-opacity="0.92"/>
+</svg>

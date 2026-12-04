@@ -1,0 +1,68 @@
+name: "Feature & Architecture Proposal · 功能与新架构建议"
+description: "Propose a new LLM family for coverage, an interactive component deep-dive workbench idea, or a UX / CLI refinement."
+title: "[Proposal] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Sanqixian · LLM Architecture Atlas**!
+        - For parameter corrections to an existing open-weight model's `config.json`, please use the **Model Parameter Correction / Addition** template instead.
+        - All architecture specifications must adhere to our [Verification & Evidence Policy](https://github.com/XingXingYuoos/sanqixian-llm-atlas/blob/main/docs/verification_policy.md).
+
+  - type: dropdown
+    id: proposal-type
+    attributes:
+      label: "Proposal Category · 建议类型"
+      description: "Choose the track that best matches your suggestion."
+      options:
+        - "新模型架构收录 (New LLM Architecture / Family Coverage)"
+        - "新交互组件深潜建议 (Interactive Component Deep-Dive Workbench)"
+        - "体验精修 (UX / Performance / Acoustic / CLI Refinement)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target-scope
+    attributes:
+      label: "Target Surface · 适用范围"
+      options:
+        - "Open-Source Knowledge Base & Python CLI (sanqixian-llm-atlas)"
+        - "Live Interactive Web Platform (sanqixian.com / sanqixian.cn)"
+        - "Both (Knowledge Base + Live Platform)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem-and-value
+    attributes:
+      label: "Proposal & Engineering Motivation · 建议详情与价值"
+      description: "Describe the new model architecture, interactive component module (e.g. Attention / MoE / SSM / Quantization block), or UX refinement you want to see, and why it helps learners or engineers."
+      placeholder: |
+        Example:
+        - Model / Component: ...
+        - Key architectural novelty or UX friction point: ...
+        - Expected interactive visualization or CLI capability: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: primary-sources
+    attributes:
+      label: "Primary Sources or Reference Links · 一手资料或参考链接 (Optional for UX)"
+      description: "For new model coverage or component deep-dives, link the official config.json, arXiv technical report, model card, or reference implementation."
+      placeholder: |
+        - https://huggingface.co/.../blob/main/config.json
+        - https://arxiv.org/abs/...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklists
+    attributes:
+      label: "Pre-Submission Check · 提交前确认"
+      options:
+        - label: "I searched existing Issues to ensure this proposal is not a duplicate."
+          required: true
+        - label: "I understand that undisclosed model parameters must remain explicitly `null` rather than estimated from rumors."
+          required: false
