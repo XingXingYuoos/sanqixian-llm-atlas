@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <a href="https://sanqixian.com"><strong>线上交互平台 (sanqixian.com) ↗</strong></a> &nbsp;·&nbsp;
-  <a href="https://sanqixian.com/#/globe">全球坐标图鉴</a> &nbsp;·&nbsp;
-  <a href="https://sanqixian.com/#/kb">154 参数级结构图</a> &nbsp;·&nbsp;
+  <a href="https://sanqixian.com"><strong>线上平台&nbsp;↗</strong></a> &nbsp;·&nbsp;
+  <a href="https://sanqixian.com/#/globe">全球图鉴</a> &nbsp;·&nbsp;
+  <a href="https://sanqixian.com/#/kb">154 结构图</a> &nbsp;·&nbsp;
   <a href="https://sanqixian.com/#/paths">165 节点技能树</a> &nbsp;·&nbsp;
-  <a href="https://sanqixian.com/#/arena">算子手撕判题台</a> &nbsp;·&nbsp;
-  <a href="https://sanqixian.com/#/labs?tab=vram">136 模型显存计算器</a>
+  <a href="https://sanqixian.com/#/arena">算子手撕台</a> &nbsp;·&nbsp;
+  <a href="https://sanqixian.com/#/labs?tab=vram">显存计算器</a>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@
       </a>
       <br/>
       <strong>01 · 曜石剧场开屏与六幕演进序章</strong><br/>
-      <sub>贯通 7 家前沿研究机构 2018–2026 八年演进脉络，呈现官方三七弦 3+7 徽标与零依赖物理弦乐微音效 · <a href="https://sanqixian.com">进入剧场开屏 →</a></sub>
+      <sub>贯通七家前沿研究机构 2018–2026 演进脉络，呈现官方 3+7 徽标与物理弦乐微音效 · <a href="https://sanqixian.com">进入剧场&nbsp;→</a></sub>
     </td>
   </tr>
   <tr>
@@ -62,7 +62,7 @@
       </a>
       <br/>
       <strong>02 · 白瓷杂志主页与沉浸研读中枢</strong><br/>
-      <sub>无描边同心画廊排版串联 7 册 49 章精校研发故事集（147 张两难卡 · 364 条参考文献）与 4 类身份学习主线 · <a href="https://sanqixian.com/#/magazine">翻开杂志主页 →</a></sub>
+      <sub>无描边同心排版串联 49 章精校研发故事（147 两难卡 · 364 参考文献）与四类主线 · <a href="https://sanqixian.com/#/magazine">翻开主页&nbsp;→</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://sanqixian.com/#/globe">
@@ -70,7 +70,7 @@
       </a>
       <br/>
       <strong>03 · 曜石全球坐标图鉴导航</strong><br/>
-      <sub>暗场墨卡托世界地图定位七家前沿机构，一键切换十关微课航线并实时联动开源仓库 · <a href="https://sanqixian.com/#/globe">浏览全球图鉴 →</a></sub>
+      <sub>暗场世界地图定位七家机构，切换十关微课航线并实时联动开源仓库 · <a href="https://sanqixian.com/#/globe">浏览地图&nbsp;→</a></sub>
     </td>
   </tr>
   <tr>
@@ -80,15 +80,15 @@
       </a>
       <br/>
       <strong>04 · 154 全模型组件交互深潜工作台</strong><br/>
-      <sub>覆盖 154 张参数级矢量结构图，逐组件点击查看内部结构图、实时张量流形状推演与 PyTorch 代码实现 · <a href="https://sanqixian.com/#/kb/deepseek-v3">拆解 DeepSeek-V3 →</a></sub>
+      <sub>逐组件点击查看内部矢量图、实时张量流形状推演与 PyTorch 代码 · <a href="https://sanqixian.com/#/kb/deepseek-v3">拆解&nbsp;V3&nbsp;→</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://sanqixian.com/#/paths">
         <img src="docs/assets/showcase-paths.png" alt="165 节点交互式矢量技能树与全站知识总线路" width="100%">
       </a>
       <br/>
-      <strong>05 · 165 节点交互矢量技能树与全站总线路</strong><br/>
-      <sub>8 大知识域 40 细粒度节点 + 四角色 125 节点先修 DAG 技能树、吸顶曜石技术档案与五维定制周课表 · <a href="https://sanqixian.com/#/paths">打开知识总线路 →</a></sub>
+      <strong>05 · 165 节点交互矢量技能树与总线路</strong><br/>
+      <sub>8 域 40 全站总线路 + 四角色 125 节点技能树、曜石档案与定制课表 · <a href="https://sanqixian.com/#/paths">打开路线&nbsp;→</a></sub>
     </td>
   </tr>
   <tr>
@@ -98,7 +98,7 @@
       </a>
       <br/>
       <strong>06 · 浏览器本地算子手撕判题台</strong><br/>
-      <sub>12 道大厂高频核心算子 × 60 组公开/隐藏数值单测，基于 Web Worker + Pyodide/NumPy 与轻量 torch 兼容层零服务器负载运行 · <a href="https://sanqixian.com/#/arena">进入算子手撕台 →</a></sub>
+      <sub>12 道核心算子 × 60 组单测，基于 Web Worker + Pyodide/NumPy 零负载运行 · <a href="https://sanqixian.com/#/arena">进入手撕台&nbsp;→</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://sanqixian.com/#/compare">
@@ -106,7 +106,7 @@
       </a>
       <br/>
       <strong>07 · 横向型号对照与部署选型台</strong><br/>
-      <sub>同屏比对总参数与激活参数、单 Token KV 缓存字节、信息披露边界与生产级多卡集群方案 · <a href="https://sanqixian.com/#/compare">打开横向对照 →</a></sub>
+      <sub>同屏比对总参/激活参数、单 Token KV 字节、披露边界与多卡部署方案 · <a href="https://sanqixian.com/#/compare">横向对照&nbsp;→</a></sub>
     </td>
   </tr>
 </table>

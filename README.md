@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <a href="https://sanqixian.com"><strong>Live Platform (sanqixian.com) ↗</strong></a> &nbsp;·&nbsp;
+  <a href="https://sanqixian.com"><strong>Live Platform&nbsp;↗</strong></a> &nbsp;·&nbsp;
   <a href="https://sanqixian.com/#/globe">Global Atlas</a> &nbsp;·&nbsp;
-  <a href="https://sanqixian.com/#/kb">154 SVG Plates</a> &nbsp;·&nbsp;
+  <a href="https://sanqixian.com/#/kb">154 Plates</a> &nbsp;·&nbsp;
   <a href="https://sanqixian.com/#/paths">165-Node Skill Tree</a> &nbsp;·&nbsp;
   <a href="https://sanqixian.com/#/arena">Operator Arena</a> &nbsp;·&nbsp;
-  <a href="https://sanqixian.com/#/labs?tab=vram">136-Model VRAM Lab</a>
+  <a href="https://sanqixian.com/#/labs?tab=vram">VRAM Lab</a>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>01 · Flagship Obsidian Opening Theater</strong><br/>
-      <sub>Six-act architectural prologue across seven frontier labs (2018–2026), official 3+7 medallion, and zero-dependency physical string micro-audio · <a href="https://sanqixian.com">Launch Theater →</a></sub>
+      <sub>Six-act frontier prologue (2018–2026), official 3+7 medallion, and Karplus-Strong physical string micro-audio · <a href="https://sanqixian.com">Launch&nbsp;Theater&nbsp;→</a></sub>
     </td>
   </tr>
   <tr>
@@ -62,7 +62,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>02 · Porcelain Magazine Home</strong><br/>
-      <sub>Borderless concentric typography connecting 7-volume 49-chapter R&amp;D stories (147 dilemma cards · 364 refs) with 4 tailored tracks · <a href="https://sanqixian.com/#/magazine">Open Magazine →</a></sub>
+      <sub>Borderless porcelain typography linking 49 R&amp;D chapters (147 dilemma cards · 364 refs) with 4 tracks · <a href="https://sanqixian.com/#/magazine">Open&nbsp;Magazine&nbsp;→</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://sanqixian.com/#/globe">
@@ -70,7 +70,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>03 · Obsidian Global Coordinate Atlas</strong><br/>
-      <sub>Dark-mode world map indexing seven frontier research labs, the 10-stage journey route, and live repository sync · <a href="https://sanqixian.com/#/globe">Explore Global Atlas →</a></sub>
+      <sub>Dark-mode world map indexing seven frontier labs, the 10-stage journey route, and live GitHub sync · <a href="https://sanqixian.com/#/globe">Explore&nbsp;Globe&nbsp;→</a></sub>
     </td>
   </tr>
   <tr>
@@ -80,7 +80,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>04 · 154-Model Component Deep-Dive Workbench</strong><br/>
-      <sub>Click any module across 154 parameter-level SVG plates for internal schematics, live tensor shapes, and PyTorch code · <a href="https://sanqixian.com/#/kb/deepseek-v3">Inspect DeepSeek-V3 →</a></sub>
+      <sub>Click any module across 154 SVG plates for schematics, live tensor shapes, and PyTorch code · <a href="https://sanqixian.com/#/kb/deepseek-v3">Inspect&nbsp;V3&nbsp;→</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://sanqixian.com/#/paths">
@@ -88,7 +88,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>05 · 165-Node Vector Skill Tree &amp; Master Roadmap</strong><br/>
-      <sub>8 core knowledge domains (40 master nodes) + 4 role DAG tracks (125 nodes), obsidian spec drawer, and 5D weekly study planner · <a href="https://sanqixian.com/#/paths">Open Skill Tree →</a></sub>
+      <sub>8 knowledge domains (40 master nodes) + 4 role trees (125 nodes) with obsidian spec drawer · <a href="https://sanqixian.com/#/paths">Open&nbsp;Roadmap&nbsp;→</a></sub>
     </td>
   </tr>
   <tr>
@@ -98,7 +98,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>06 · Browser-Local Operator Coding Arena</strong><br/>
-      <sub>12 frontier LLM operators × 60 numerical tests executed locally in Web Worker via Pyodide/NumPy + lightweight torch layer · <a href="https://sanqixian.com/#/arena">Try Operator Arena →</a></sub>
+      <sub>12 LLM operators × 60 numerical tests running locally via Web Worker Pyodide/NumPy · <a href="https://sanqixian.com/#/arena">Try&nbsp;Arena&nbsp;→</a></sub>
     </td>
     <td align="center" width="50%">
       <a href="https://sanqixian.com/#/compare">
@@ -106,7 +106,7 @@ Built with the **Apple × Linear Optical Craft** design system of **[sanqixian.c
       </a>
       <br/>
       <strong>07 · Side-by-Side Architecture Compare Studio</strong><br/>
-      <sub>Benchmark total vs. active MoE parameters, per-token KV-Cache bytes, disclosure boundaries, and multi-GPU deployments · <a href="https://sanqixian.com/#/compare">Compare Models →</a></sub>
+      <sub>Benchmark total vs. active MoE parameters, per-token KV bytes, and multi-GPU clusters · <a href="https://sanqixian.com/#/compare">Compare&nbsp;Models&nbsp;→</a></sub>
     </td>
   </tr>
 </table>
