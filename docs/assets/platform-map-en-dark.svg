@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="344" viewBox="0 0 1280 344" role="img" aria-labelledby="title desc">
+  <title id="title">Sanqixian Open-Core Ecosystem &amp; Seven Frontier Labs Spectrum</title>
+  <desc id="desc">Apple Pro × Linear dark-mode diagram linking the open-source verified dataset and CLI engine with the 33-route live interactive platform and seven frontier labs.</desc>
+  <defs>
+    <linearGradient id="pm-catch-d" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Left Bento Panel: Open-Source Core -->
+  <rect x="0.5" y="0.5" width="595" height="253" rx="20" fill="#0D0E12" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+  <line x1="20" y1="1" x2="576" y2="1" stroke="url(#pm-catch-d)" stroke-width="1"/>
+  <circle cx="28" cy="30" r="3.5" fill="#2997FF"/>
+  <text x="41" y="34" fill="#F5F5F7" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4">01 · OPEN-SOURCE CORE</text>
+  <text x="572" y="34" text-anchor="end" fill="#86868B" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="11">MIT · CC BY-NC-SA 4.0</text>
+
+  <!-- Left Inner Concentric Rows -->
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
+    <rect x="20" y="54" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="36" y="79" fill="#F5F5F7" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">models_architecture.json</text>
+    <text x="560" y="79" text-anchor="end" fill="#98989D" font-size="12">154 verified models · null-strict</text>
+
+    <rect x="20" y="102" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="36" y="127" fill="#F5F5F7" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">sqx-vram · sqx-kv</text>
+    <text x="560" y="127" text-anchor="end" fill="#98989D" font-size="12">136 models · MHA / GQA / MLA roofline</text>
+
+    <rect x="20" y="150" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="36" y="175" fill="#F5F5F7" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">glossary_and_formulas.md</text>
+    <text x="560" y="175" text-anchor="end" fill="#98989D" font-size="12">24 papers · 32 terms · 10 formulas</text>
+
+    <rect x="20" y="198" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="36" y="223" fill="#F5F5F7" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">sqx-validate · CI</text>
+    <text x="560" y="223" text-anchor="end" fill="#2997FF" font-size="12" font-weight="500">Draft 2020-12 · Physical invariants</text>
+  </g>
+
+  <!-- Center Optical Resonance Bridge -->
+  <g>
+    <line x1="600" y1="127" x2="680" y2="127" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <path d="M 600 100 Q 640 127 680 100" fill="none" stroke="#2997FF" stroke-opacity="0.32" stroke-width="0.9"/>
+    <path d="M 600 154 Q 640 127 680 154" fill="none" stroke="#2997FF" stroke-opacity="0.32" stroke-width="0.9"/>
+    <circle cx="640" cy="127" r="14" fill="#0D0E12" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    <circle cx="640" cy="127" r="4.5" fill="#2997FF"/>
+  </g>
+
+  <!-- Right Bento Panel: Live Interactive Platform -->
+  <rect x="684.5" y="0.5" width="595" height="253" rx="20" fill="#0D0E12" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+  <line x1="704" y1="1" x2="1260" y2="1" stroke="url(#pm-catch-d)" stroke-width="1"/>
+  <circle cx="712" cy="30" r="3.5" fill="#F5F5F7"/>
+  <text x="725" y="34" fill="#F5F5F7" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="11.5" font-weight="600" letter-spacing="1.4">02 · LIVE INTERACTIVE PLATFORM</text>
+  <text x="1256" y="34" text-anchor="end" fill="#2997FF" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="11" font-weight="500">sanqixian.com · 33 routes</text>
+
+  <!-- Right Inner Concentric Rows -->
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
+    <rect x="704" y="54" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="720" y="79" fill="#F5F5F7" font-size="13" font-weight="500">Global Atlas &amp; 154 Workbenches</text>
+    <text x="1244" y="79" text-anchor="end" fill="#98989D" font-size="12">161 models · 27 nodes · SVG schematics</text>
+
+    <rect x="704" y="102" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="720" y="127" fill="#F5F5F7" font-size="13" font-weight="500">Vector Skill Tree &amp; Master Roadmap</text>
+    <text x="1244" y="127" text-anchor="end" fill="#98989D" font-size="12">165 DAG nodes · 5D profile planner</text>
+
+    <rect x="704" y="150" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="720" y="175" fill="#F5F5F7" font-size="13" font-weight="500">Browser-Local Operator Arena</text>
+    <text x="1244" y="175" text-anchor="end" fill="#98989D" font-size="12">12 ops · 60 tests · Pyodide zero-server</text>
+
+    <rect x="704" y="198" width="556" height="40" rx="11" fill="#16171D" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+    <text x="720" y="223" fill="#F5F5F7" font-size="13" font-weight="500">Stories · Interviews · Micro-Labs</text>
+    <text x="1244" y="223" text-anchor="end" fill="#98989D" font-size="12">49 chapters · 36 interviews · 10-stage quiz</text>
+  </g>
+
+  <!-- Bottom Bento Strip: Official Seven Frontier Labs Dark Spectrum -->
+  <rect x="0.5" y="272.5" width="1279" height="71" rx="18" fill="#0D0E12" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+  <line x1="20" y1="273" x2="1260" y2="273" stroke="url(#pm-catch-d)" stroke-width="1"/>
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
+    <g transform="translate(26, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#34D399"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">OpenAI</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">GPT · o-Series</text>
+    </g>
+    <line x1="196" y1="288" x2="196" y2="328" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="1"/>
+
+    <g transform="translate(212, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#F3B652"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">Anthropic</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">Claude 1 – 4.6</text>
+    </g>
+    <line x1="382" y1="288" x2="382" y2="328" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="1"/>
+
+    <g transform="translate(398, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#F4776E"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">Google</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">Transformer · Gemini</text>
+    </g>
+    <line x1="568" y1="288" x2="568" y2="328" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="1"/>
+
+    <g transform="translate(584, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#3ECAE8"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">Meta</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">Llama 1 – 4</text>
+    </g>
+    <line x1="744" y1="288" x2="744" y2="328" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="1"/>
+
+    <g transform="translate(760, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#7CA0FF"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">DeepSeek</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">MLA · MoE · R1</text>
+    </g>
+    <line x1="924" y1="288" x2="924" y2="328" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="1"/>
+
+    <g transform="translate(940, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#AE8EFF"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">Qwen</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">Qwen 1 – 3.5</text>
+    </g>
+    <line x1="1104" y1="288" x2="1104" y2="328" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="1"/>
+
+    <g transform="translate(1120, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#E0E5EE"/>
+      <text x="19" y="11" fill="#F5F5F7" font-size="13" font-weight="600">xAI</text>
+      <text x="19" y="29" fill="#86868B" font-size="11">Grok 1 – 4</text>
+    </g>
+  </g>
+</svg>

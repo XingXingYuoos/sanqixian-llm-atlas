@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="344" viewBox="0 0 1280 344" role="img" aria-labelledby="title desc">
+  <title id="title">三七弦开源内核与线上交互平台全景图</title>
+  <desc id="desc">Apple × Linear 浅色架构图，串联开源核验底座、33 条路由线上交互平台与七家前沿机构色谱。</desc>
+
+  <!-- Left Bento Panel: Open-Source Core -->
+  <rect x="0" y="0" width="596" height="254" rx="20" fill="#F5F5F7"/>
+  <circle cx="28" cy="30" r="3.5" fill="#0071E3"/>
+  <text x="41" y="34" fill="#1D1D1F" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans SC', 'PingFang SC', sans-serif" font-size="12" font-weight="600" letter-spacing="0.8">01 · 开源核验底座（GitHub）</text>
+  <text x="572" y="34" text-anchor="end" fill="#6E6E73" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="11">MIT · CC BY-NC-SA 4.0</text>
+
+  <!-- Left Inner Concentric Rows -->
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans SC', 'PingFang SC', sans-serif">
+    <rect x="20" y="54" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="36" y="79" fill="#1D1D1F" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">models_architecture.json</text>
+    <text x="560" y="79" text-anchor="end" fill="#6E6E73" font-size="12">154 个核验模型 · 显式 null 原则</text>
+
+    <rect x="20" y="102" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="36" y="127" fill="#1D1D1F" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">sqx-vram · sqx-kv</text>
+    <text x="560" y="127" text-anchor="end" fill="#6E6E73" font-size="12">136 模型多卡显存 · MHA/GQA/MLA</text>
+
+    <rect x="20" y="150" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="36" y="175" fill="#1D1D1F" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">glossary_and_formulas.md</text>
+    <text x="560" y="175" text-anchor="end" fill="#6E6E73" font-size="12">24 篇论文 · 32 术语 · 10 组公式卡</text>
+
+    <rect x="20" y="198" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="36" y="223" fill="#1D1D1F" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="12.5" font-weight="500">sqx-validate · CI</text>
+    <text x="560" y="223" text-anchor="end" fill="#0071E3" font-size="12" font-weight="500">Draft 2020-12 · 物理不变量校验</text>
+  </g>
+
+  <!-- Center Optical Resonance Bridge -->
+  <g>
+    <line x1="600" y1="127" x2="680" y2="127" stroke="#1D1D1F" stroke-opacity="0.16" stroke-width="1"/>
+    <path d="M 600 100 Q 640 127 680 100" fill="none" stroke="#0071E3" stroke-opacity="0.22" stroke-width="0.9"/>
+    <path d="M 600 154 Q 640 127 680 154" fill="none" stroke="#0071E3" stroke-opacity="0.22" stroke-width="0.9"/>
+    <circle cx="640" cy="127" r="14" fill="#FFFFFF" stroke="#1D1D1F" stroke-opacity="0.10" stroke-width="1"/>
+    <circle cx="640" cy="127" r="4.5" fill="#0071E3"/>
+  </g>
+
+  <!-- Right Bento Panel: Live Interactive Platform -->
+  <rect x="684" y="0" width="596" height="254" rx="20" fill="#F5F5F7"/>
+  <circle cx="712" cy="30" r="3.5" fill="#1D1D1F"/>
+  <text x="725" y="34" fill="#1D1D1F" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans SC', 'PingFang SC', sans-serif" font-size="12" font-weight="600" letter-spacing="0.8">02 · 线上全量交互平台</text>
+  <text x="1256" y="34" text-anchor="end" fill="#0066CC" font-family="'Fragment Mono', 'SFMono-Regular', ui-monospace, monospace" font-size="11" font-weight="500">sanqixian.com · 33 条路由</text>
+
+  <!-- Right Inner Concentric Rows -->
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans SC', 'PingFang SC', sans-serif">
+    <rect x="704" y="54" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="720" y="79" fill="#1D1D1F" font-size="13" font-weight="500">全球坐标图鉴与 154 组件深潜</text>
+    <text x="1244" y="79" text-anchor="end" fill="#6E6E73" font-size="12">161 型号 · 27 节点 · 交互矢量结构图</text>
+
+    <rect x="704" y="102" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="720" y="127" fill="#1D1D1F" font-size="13" font-weight="500">全站知识总线路与分角色技能树</text>
+    <text x="1244" y="127" text-anchor="end" fill="#6E6E73" font-size="12">165 个 DAG 节点 · 五维画像定制课表</text>
+
+    <rect x="704" y="150" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="720" y="175" fill="#1D1D1F" font-size="13" font-weight="500">浏览器本地算子手撕判题台</text>
+    <text x="1244" y="175" text-anchor="end" fill="#6E6E73" font-size="12">12 道大厂真题 · 60 单测 · Pyodide 零负载</text>
+
+    <rect x="704" y="198" width="556" height="40" rx="11" fill="#FFFFFF"/>
+    <text x="720" y="223" fill="#1D1D1F" font-size="13" font-weight="500">研发故事集 · 大厂面经 · 微课实验</text>
+    <text x="1244" y="223" text-anchor="end" fill="#6E6E73" font-size="12">49 章故事 · 36 题面经 · 10 关 76 题</text>
+  </g>
+
+  <!-- Bottom Bento Strip: Official Seven Frontier Labs Spectrum -->
+  <rect x="0" y="272" width="1280" height="72" rx="18" fill="#F5F5F7"/>
+  <g font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Noto Sans SC', 'PingFang SC', sans-serif">
+    <g transform="translate(26, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#139271"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">OpenAI</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">GPT · o 系列</text>
+    </g>
+    <line x1="196" y1="288" x2="196" y2="328" stroke="#E5E5EA" stroke-width="1"/>
+
+    <g transform="translate(212, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#D4881A"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">Anthropic</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">Claude 1 – 4.6</text>
+    </g>
+    <line x1="382" y1="288" x2="382" y2="328" stroke="#E5E5EA" stroke-width="1"/>
+
+    <g transform="translate(398, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#D1453D"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">Google</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">Transformer · Gemini</text>
+    </g>
+    <line x1="568" y1="288" x2="568" y2="328" stroke="#E5E5EA" stroke-width="1"/>
+
+    <g transform="translate(584, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#0E84A2"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">Meta</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">Llama 1 – 4</text>
+    </g>
+    <line x1="744" y1="288" x2="744" y2="328" stroke="#E5E5EA" stroke-width="1"/>
+
+    <g transform="translate(760, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#3961DF"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">DeepSeek</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">MLA · MoE · R1</text>
+    </g>
+    <line x1="924" y1="288" x2="924" y2="328" stroke="#E5E5EA" stroke-width="1"/>
+
+    <g transform="translate(940, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#7048D6"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">Qwen</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">通义千问 1 – 3.5</text>
+    </g>
+    <line x1="1104" y1="288" x2="1104" y2="328" stroke="#E5E5EA" stroke-width="1"/>
+
+    <g transform="translate(1120, 294)">
+      <circle cx="6" cy="7" r="4.5" fill="#2B303A"/>
+      <text x="19" y="11" fill="#1D1D1F" font-size="13" font-weight="600">xAI</text>
+      <text x="19" y="29" fill="#6E6E73" font-size="11">Grok 1 – 4</text>
+    </g>
+  </g>
+</svg>
