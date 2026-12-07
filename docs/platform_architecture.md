@@ -14,7 +14,7 @@ The companion full-stack interactive web platform — **Sanqixian · LLM Archite
 | **Interactive Architecture Plates** | **154** interactive SVG plates + full-component deep-dive workbenches (lazy-loaded) | Verified `config_arch` topology & KV specs (`135` models) |
 | **Inference & VRAM Modeling** | **136** VRAM-estimable models + Sampling / Attention / MLA labs | Analytical Python CLI (`sqx_atlas.vram_estimator`, `sqx_atlas.kv_cache`) |
 | **Engineering Narrative & Practice** | **49** story chapters · **147** trade-off dilemma cards · **10** stages / **76** questions | Landmark papers roadmap (`data/papers_roadmap.json`) & formula sheet |
-| **Client Routes & Delivery** | **22** Editorial Precision routes · ~**40%** faster initial load via `sqx-perf` + `zstd` | CI-verified schema & physical-invariant validator (`sqx_atlas.validator`) |
+| **Client Routes & Delivery** | **26** Apple × Linear routes · **`-81.6%`** cold-start CJK font payload via 4-tier lossless `unicode-range` subsetting + `sqx-perf v1.1` + `zstd` | CI-verified schema & physical-invariant validator (`sqx_atlas.validator`) |
 
 ---
 
@@ -67,9 +67,9 @@ flowchart TB
 | Layer / Module | Scope & Responsibilities | Engineering Highlights |
 |---|---|---|
 | **Obsidian 6-Act Entrance & 3+7 Logo** | Cinema-grade 6-act obsidian opening sequence (`#/`) featuring the **3+7 raw-string breaking-circle** emblem (`三七弦`) transitioning cleanly into the reading desk | Deterministic choreography with instant skip/return persistence, reduced-motion awareness, and zero external video bloat |
-| **22-Route Editorial Precision UI** | Unified visual grammar spanning Theater Opening (`#/`), Magazine Home (`#/magazine`), Workspace Home (`#/workspace`), 4 role tracks, Compare Studio, Labs, Glossary, Stories, Dilemmas, and 10-Stage Quiz | Tokenized obsidian/ivory editorial typography, disciplined layout grids, and role-tailored navigation without multi-framework bundle overhead |
+| **26-Route Apple × Linear UI & `SQX_MATH`** | Unified optical visual system spanning Theater Opening (`#/`), Magazine Home (`#/magazine`), Workspace Home (`#/workspace`), 4 role tracks, Obsidian Global Map (`#/globe`), R&D Atlas (`#/atlas`), Compare Studio, Labs, 5-Layer Deep Monographs (`#/deep`), Stories, and 10-Stage Quiz | Pure porcelain (`#FFFFFF` / borderless `#F5F5F7`) & calibrated obsidian (`#000000` with `1px` catchlight) surfaces, zero-dependency `SQX_MATH` typesetting engine, and 100% self-hosted SIL OFL-1.1 typography without multi-framework bundle overhead |
 | **154-Model Component Deep-Dive Workbench** | Interactive SVG architecture plates with clickable internal blocks (Attention / GQA / MLA / Sparse MoE / Norm / RoPE / SSM) opening parameter-grounded inspection drawers | **On-demand lazy loading**: only the active model's diagram graph and component inspector payload hydrate on selection, keeping initial TTI lean across all 154 models |
-| **`sqx-perf` Runtime & Warmup Layer** | Critical-path scheduling, route-adjacent prefetching, and deferred hydration orchestration | Pairs **15 scripts all marked `defer`**, **asynchronous non-critical CSS loading**, and edge **`zstd`/`gzip` compression** to achieve **~40% faster end-to-end page load** |
+| **`sqx-perf v1.1` & 4-Tier CJK Font Subsetting** | Critical-path scheduling, lossless 4-tier `unicode-range` Chinese variable-font slicing (`p0`–`p3`), CORS-aligned idle slice warmup, and deferred hydration orchestration | Cuts cold-start CJK WOFF2 transfer by **`-81.6%`** on `#/` (`1.42 MB → 261 KB`) and **`-59.8%`** on `#/magazine` (`571 KB`) while preserving 100% cmap glyph parity across all 4 tiers, paired with 15 deferred scripts, async secondary CSS, and edge `zstd`/`gzip` |
 | **`sqx-sfx` Physical String Soundscape** | Zero-dependency **Web Audio API** acoustic interaction layer built on **Karplus-Strong plucked-string synthesis** | **No background music**; **3 selectable string timbres**; **3+7 spatial stereo panning** mirroring the brand motif; **4 role-specific curtain-transition ceremonial chords**; debounce throttling, persistent mute/timbre toggle, and mobile `AudioContext` gesture unlock |
 
 ---

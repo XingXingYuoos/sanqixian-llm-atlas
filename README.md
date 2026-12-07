@@ -36,7 +36,7 @@
 
 ## Live Visual Showcase
 
-Experience the **Editorial Precision** visual language of **[sanqixian.com](https://sanqixian.com)** — pairing obsidian-gold instrument acoustics with museum-porcelain readability, zero-dependency physical string micro-audio feedback, and site-wide performance tuning.
+Experience the **Apple × Linear Optical Craft** visual system of **[sanqixian.com](https://sanqixian.com)** — pairing pure porcelain surfaces (`#FFFFFF` / borderless `#F5F5F7` concentric panels / `#0071E3` single-voltage accents) and calibrated obsidian dark rooms (`#000000`) across 26 routes with 4-tier lossless `unicode-range` CJK font subsetting (100% self-hosted SIL OFL-1.1), the zero-dependency `SQX_MATH` formula engine, and physical string micro-audio feedback.
 
 <table>
   <tr>
@@ -95,8 +95,8 @@ Experience the **Editorial Precision** visual language of **[sanqixian.com](http
 | **Model & Architecture Plates** | **161 curated public models** · **27 core technical & system nodes** · **154 parameter-level interactive SVG architecture plates** with full **154-model component interactive deep-dive workbench** (internal SVG schematics, live tensor flow & shape derivation, PyTorch implementation) |
 | **R&D Narrative Anthology** | **7 volumes · 49 curated R&D story chapters**, featuring **147 real engineering dilemma cards** and **364 primary-source references** |
 | **Curriculum & Principle Labs** | **10-stage, 76-question interactive micro-curriculum** · **4 interactive principle labs** (built-in **136-model** VRAM & HBM bandwidth roofline calculator, Attention, Sampling, and real Tokenizer sandboxes) |
-| **Reference & Assessment Bank** | **24 landmark must-read papers** · **32 bilingual core terms** · **10 mathematical formula cards** · **24 advanced production scenario problems** with a **4D mistake radar** |
-| **Learning Experience & Craft** | **4 tailored learning-identity tracks** + **zero-dependency physical string micro-audio** + **site-wide performance optimization** |
+| **Reference & Deep Monographs** | **24 landmark must-read papers** · **32 bilingual core terms** · **10 mathematical formula cards** · **5-layer deep technical monographs & 4 production troubleshooting sandboxes** · **24 advanced scenario problems** with a **4D mistake radar** |
+| **Learning Craft & Performance** | **4 tailored learning-identity tracks** + **zero-dependency physical string micro-audio & `SQX_MATH` typesetting engine** + **4-tier lossless on-demand CJK font subsetting (`-81.6%` cold-start font payload)** |
 
 <p align="center"><img src="docs/assets/divider-string.svg" width="100%" alt=""></p>
 
