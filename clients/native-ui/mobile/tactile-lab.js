@@ -1,35 +1,53 @@
 /* ============================================================================
-   三七弦 · 移动端触控显存刻盘与采样拨弦实验室 (tactile-lab.js)
-   契约出口：window.SQX_MOBILE_LAB.mount(hostEl, { initialModelKey })
-   严格遵循 core/CONTRACT.md 与 core/tokens.css（Apple × Linear 触控刻盘设计）
+   三七弦 · 移动端 Tab 3「榜单」Pocket Frontier Radar (tactile-lab.js)
+   契约出口：window.SQX_MOBILE_LAB = { mount(hostEl, opts) } -> { destroy(), refresh() }
+   数据源：window.SQX_BENCHMARKS_DATA（312 台核验前沿模型），优雅回退 SQX_NATIVE_DATA.getBenchmarks(100)
+   设计基准：Apple Stocks × App Store Top Charts 极净口袋排行榜 + 弹簧详情抽屉
    ============================================================================ */
 (function (root) {
   'use strict';
 
-  var CONTEXT_LABELS = ['4K', '8K', '16K', '32K', '64K', '128K', '256K', '512K', '1M'];
-  var CONTEXT_TOKENS = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
-  var BATCH_VALUES = [1, 2, 4, 8, 16, 32, 64];
+  var PAGE_SIZE = 35;
+  var FALLBACK_QUEUE_KEY = 'sqx_desk_queue_v1';
 
-  var TEMP_VALUES = [];
-  for (var t = 0; t <= 20; t++) {
-    TEMP_VALUES.push(Number((t * 0.1).toFixed(1)));
-  }
-
-  var TOP_P_VALUES = [];
-  for (var p = 1; p <= 10; p++) {
-    TOP_P_VALUES.push(Number((p * 0.1).toFixed(1)));
-  }
-
-  var SAMPLE_TOKENS = [
-    { token: 'attention', logit: 4.20, role: '机制词' },
-    { token: 'cache', logit: 3.45, role: '内存词' },
-    { token: 'routing', logit: 2.85, role: '稀疏词' },
-    { token: 'tensor', logit: 2.30, role: '张量词' },
-    { token: 'matrix', logit: 1.75, role: '代数词' },
-    { token: 'kernel', logit: 1.10, role: '算子词' }
+  var SEGMENTS = [
+    { key: 'overall', label: '综合', metricLabel: 'ECI 综合能力指数' },
+    { key: 'open',    label: '开源', metricLabel: '开源权重 · ECI 优先' },
+    { key: 'science', label: '科学', metricLabel: 'GPQA Diamond 博士科学' },
+    { key: 'math',    label: '数学', metricLabel: 'FrontierMath 前沿数学' }
   ];
 
-  var TICK_GAP_PX = 52;
+  /* 七大核心机构优先绑定 tokens.css 光学双主题色阶变量 */
+  var CORE_ORG_VAR = {
+    openai:    'var(--co-openai, #139271)',
+    anthropic: 'var(--co-anthropic, #d4881a)',
+    google:    'var(--co-google, #d1453d)',
+    meta:      'var(--co-meta, #0e84a2)',
+    deepseek:  'var(--co-deepseek, #3961df)',
+    alibaba:   'var(--co-alibaba, #7048d6)',
+    xai:       'var(--co-xai, #2b303a)'
+  };
+
+  /* 其余机构的暗场等亮提亮色，避免深蓝/深绿在黑曜石背景偏暗 */
+  var DARK_ORG_HEX = {
+    mistral:   '#f59e0b',
+    moonshot:  '#60a5fa',
+    zai:       '#2dd4bf',
+    nvidia:    '#a3e635',
+    minimax:   '#f472b6',
+    allenai:   '#f87171',
+    xiaomi:    '#fb923c',
+    amazon:    '#fbbf24',
+    microsoft: '#38bdf8',
+    cohere:    '#a3e635',
+    baidu:     '#60a5fa',
+    bytedance: '#38bdf8',
+    meituan:   '#facc15',
+    tencent:   '#2dd4bf',
+    liquid:    '#818cf8',
+    stepfun:   '#38bdf8',
+    other:     '#9ca3af'
+  };
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -47,1171 +65,1026 @@
     } catch (_) {}
   }
 
-  function shortDisplayName(name) {
-    return String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(name || '');
-  }
-
-  function formatScaleTag(m) {
-    if (!m) return '';
-    var total = String(m.total || '').trim();
-    var active = String(m.active || '').trim();
-    if (total && active && active !== total) return total + '-A' + active;
-    return total || (m.totalB ? m.totalB + 'B' : '');
-  }
-
-  function formatGiB(val) {
-    var n = Number(val);
-    if (!isFinite(n) || n < 0) return '0.0';
-    if (n >= 1000) return n.toFixed(0);
-    if (n >= 10) return n.toFixed(1);
-    return n.toFixed(2);
-  }
-
-  function formatKiB(val) {
-    var n = Number(val);
-    if (!isFinite(n) || n < 0) return '0.0 KiB';
-    if (n >= 1024) return (n / 1024).toFixed(2) + ' MiB';
-    return (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + ' KiB';
-  }
-
-  function formatTokPerSec(val) {
-    var n = Number(val);
-    if (!isFinite(n) || n <= 0) return '—';
-    if (n >= 100) return Math.round(n) + ' tok/s';
-    if (n >= 10) return n.toFixed(1) + ' tok/s';
-    return n.toFixed(2) + ' tok/s';
-  }
-
-  function pickDefaultContextIdx(model) {
-    var nativeTok = Number(model && model.contextTokens) || 131072;
-    var best = 5;
-    var bestDiff = Infinity;
-    for (var i = 0; i < CONTEXT_TOKENS.length; i++) {
-      var diff = Math.abs(Math.log2(CONTEXT_TOKENS[i]) - Math.log2(Math.max(1024, nativeTok)));
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        best = i;
+  function isDarkTheme(el) {
+    try {
+      if (el && typeof el.closest === 'function' && el.closest('[data-theme="dark"]')) return true;
+      if (typeof document !== 'undefined' && document.documentElement) {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
       }
-    }
-    return best;
+    } catch (_) {}
+    return false;
   }
 
-  /* 精确 Softmax + Top-P 核采样分布计算（支持 T = 0 贪心解码与香农熵） */
-  function computeSamplingDist(temp, topP) {
-    var n = SAMPLE_TOKENS.length;
-    var probs = new Array(n);
-    var activeMask = new Array(n);
+  function cleanProse(input) {
+    if (input == null) return '';
+    return String(input)
+      .replace(/\\(?:text|mathrm|mathbf)\{([^{}]+)\}/g, '$1')
+      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
+      .replace(/\\times\b/g, '×')
+      .replace(/\\cdot\b/g, '·')
+      .replace(/\\approx\b/g, '≈')
+      .replace(/\\le\b|\\leq\b/g, '≤')
+      .replace(/\\ge\b|\\geq\b/g, '≥')
+      .replace(/\$\$/g, '')
+      .trim();
+  }
+
+  function numOrNull(val) {
+    if (val == null || val === '') return null;
+    var n = Number(val);
+    return isFinite(n) ? n : null;
+  }
+
+  function formatYearMonth(dt) {
+    var s = String(dt || '').trim();
+    if (s.length >= 7) return s.slice(0, 7);
+    return s || '—';
+  }
+
+  function formatContextShort(ctx) {
+    var n = Number(ctx);
+    if (!isFinite(n) || n <= 0) return '';
+    if (n >= 1000000) {
+      var m = n / 1048576;
+      return (Math.abs(m - Math.round(m)) < 0.08 ? Math.round(m) : m.toFixed(1)) + 'M';
+    }
+    if (n >= 1024) return Math.round(n / 1024) + 'K';
+    return String(Math.round(n));
+  }
+
+  function formatPriceVal(v) {
+    var n = Number(v);
+    if (!isFinite(n) || n < 0) return '—';
+    if (n === 0) return '$0';
+    if (n >= 10) return '$' + (Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n) : n.toFixed(1));
+    if (n >= 1) return '$' + (Math.abs(n - Math.round(n)) < 0.02 ? Math.round(n) : n.toFixed(2).replace(/0$/, ''));
+    return '$' + n.toFixed(2).replace(/\.?0+$/, '');
+  }
+
+  function formatRank(idx) {
+    var r = idx + 1;
+    return r < 10 ? ('0' + r) : String(r);
+  }
+
+  /* 严格匹配 154 台知识库模型键（避免 SQX_NATIVE_DATA.getModelByKey 默认回退 deepseek-v3 造成误匹配） */
+  function buildKbKeySet() {
+    var set = Object.create(null);
     var i;
-
-    if (temp <= 0.0001) {
-      var maxIdx = 0;
-      for (i = 1; i < n; i++) {
-        if (SAMPLE_TOKENS[i].logit > SAMPLE_TOKENS[maxIdx].logit) maxIdx = i;
-      }
-      for (i = 0; i < n; i++) {
-        probs[i] = i === maxIdx ? 1 : 0;
-        activeMask[i] = i === maxIdx;
-      }
-      return {
-        probs: probs,
-        rawProbs: probs.slice(),
-        activeMask: activeMask,
-        entropyBits: 0,
-        perplexity: 1,
-        keptCount: 1,
-        regime: '贪心确定 (Argmax)'
-      };
-    }
-
-    var scaled = new Array(n);
-    var maxScaled = -Infinity;
-    for (i = 0; i < n; i++) {
-      scaled[i] = SAMPLE_TOKENS[i].logit / temp;
-      if (scaled[i] > maxScaled) maxScaled = scaled[i];
-    }
-
-    var exps = new Array(n);
-    var sumExp = 0;
-    for (i = 0; i < n; i++) {
-      exps[i] = Math.exp(scaled[i] - maxScaled);
-      sumExp += exps[i];
-    }
-
-    var rawProbs = new Array(n);
-    var order = new Array(n);
-    for (i = 0; i < n; i++) {
-      rawProbs[i] = exps[i] / sumExp;
-      order[i] = i;
-    }
-    order.sort(function (a, b) { return rawProbs[b] - rawProbs[a]; });
-
-    /* Nucleus (Top-P): 保留累计概率首次达到 topP 的最小集合（至少保留 Top-1） */
-    var cum = 0;
-    var keptSum = 0;
-    var keptCount = 0;
-    for (i = 0; i < n; i++) activeMask[i] = false;
-    for (i = 0; i < n; i++) {
-      var idx = order[i];
-      if (i === 0 || cum < topP - 1e-9) {
-        activeMask[idx] = true;
-        keptSum += rawProbs[idx];
-        keptCount++;
-      }
-      cum += rawProbs[idx];
-    }
-
-    var entropyBits = 0;
-    for (i = 0; i < n; i++) {
-      probs[i] = activeMask[i] ? (rawProbs[i] / (keptSum || 1)) : 0;
-      if (probs[i] > 1e-12) {
-        entropyBits -= probs[i] * (Math.log(probs[i]) / Math.LN2);
-      }
-    }
-
-    var regime = temp <= 0.55
-      ? '低熵聚焦'
-      : (temp <= 1.15 ? '平衡创造' : '高熵发散');
-
-    return {
-      probs: probs,
-      rawProbs: rawProbs,
-      activeMask: activeMask,
-      entropyBits: entropyBits,
-      perplexity: Math.pow(2, entropyBits),
-      keptCount: keptCount,
-      regime: regime
-    };
-  }
-
-  function fallbackEstimateVram(model, cfg) {
-    var totalB = Number(model && model.totalB) || 70;
-    var activeB = Number(model && model.activeB) || totalB;
-    var kvBaseKiB = Number(model && model.kvKiB) || 128;
-    var wBytes = (cfg.weightBits || 16) / 8;
-    var kvScale = (cfg.kvBits || 16) / 16;
-    var weightGiB = (totalB * 1e9 * wBytes) / 1073741824;
-    var kvPerTokKiB = kvBaseKiB * kvScale;
-    var kvGiB = (kvPerTokKiB * 1024 * cfg.contextTokens * cfg.batchSize) / 1073741824;
-    var actGiB = Math.max(0.8, activeB * 0.045 * Math.sqrt(cfg.batchSize) + (cfg.contextTokens / 131072) * 1.4);
-    var totalGiB = weightGiB + kvGiB + actGiB;
-    var weightPct = totalGiB > 0 ? Math.round((weightGiB / totalGiB) * 1000) / 10 : 0;
-    var kvPct = totalGiB > 0 ? Math.round((kvGiB / totalGiB) * 1000) / 10 : 0;
-    var actPct = Math.max(0, Math.round((100 - weightPct - kvPct) * 10) / 10);
-
-    var gpuSpecs = [
-      { name: 'RTX 4090', vramGB: 24, bwGBs: 1008 },
-      { name: 'A100 80G', vramGB: 80, bwGBs: 2039 },
-      { name: 'H100 80G', vramGB: 80, bwGBs: 3350 },
-      { name: 'H200 141G', vramGB: 141, bwGBs: 4800 }
-    ];
-    var activeBytes = activeB * 1e9 * wBytes + kvPerTokKiB * 1024 * Math.min(cfg.contextTokens, 16384);
-    var gpus = gpuSpecs.map(function (g) {
-      var usable = g.vramGB * 0.92;
-      var minCards = Math.max(1, Math.ceil(totalGiB / usable));
-      var effBw = g.bwGBs * Math.min(minCards, 8) * 0.62;
-      var tokPerSec = Math.max(1, (effBw * 1e9) / Math.max(1e8, activeBytes));
-      return {
-        name: g.name,
-        vramGB: g.vramGB,
-        minCards: minCards,
-        tokPerSec: Math.round(tokPerSec * 10) / 10,
-        headroomGiB: Math.round((minCards * g.vramGB - totalGiB) * 10) / 10
-      };
-    });
-
-    return {
-      totalGiB: totalGiB,
-      weightGiB: weightGiB,
-      kvGiB: kvGiB,
-      actGiB: actGiB,
-      kvPerTokKiB: kvPerTokKiB,
-      weightPct: weightPct,
-      kvPct: kvPct,
-      actPct: actPct,
-      gpus: gpus
-    };
-  }
-
-  /* 仅当 SQX_SPRING.attachRulerScrubber 不存在时的指针降级绑定 */
-  function createFallbackRuler(shellEl, opts) {
-    var values = opts.values || [];
-    var maxIdx = Math.max(0, values.length - 1);
-    var idx = Math.max(0, Math.min(maxIdx, opts.index || 0));
-    var dragging = false;
-    var startX = 0;
-    var startIdx = idx;
-    var stepPx = 34;
-
-    function syncPos(pos) {
-      shellEl.style.setProperty('--sqx-ruler-pos', pos.toFixed(3));
-    }
-
-    function emit(next) {
-      var clamped = Math.max(0, Math.min(maxIdx, Math.round(next)));
-      syncPos(Math.max(0, Math.min(maxIdx, next)));
-      if (clamped !== idx) {
-        idx = clamped;
-        safeHaptic('tick');
-        if (typeof opts.onChange === 'function') opts.onChange(idx, values[idx]);
-      }
-    }
-
-    function onDown(e) {
-      if (e.button && e.button !== 0) return;
-      dragging = true;
-      startX = e.clientX;
-      startIdx = idx;
-      if (typeof opts.onDragState === 'function') opts.onDragState(true);
-      try { shellEl.setPointerCapture(e.pointerId); } catch (_) {}
-    }
-
-    function onMove(e) {
-      if (!dragging) return;
-      var dx = e.clientX - startX;
-      emit(startIdx + dx / stepPx);
-    }
-
-    function onUp() {
-      if (!dragging) return;
-      dragging = false;
-      syncPos(idx);
-      if (typeof opts.onDragState === 'function') opts.onDragState(false);
-    }
-
-    shellEl.addEventListener('pointerdown', onDown);
-    shellEl.addEventListener('pointermove', onMove);
-    shellEl.addEventListener('pointerup', onUp);
-    shellEl.addEventListener('pointercancel', onUp);
-    syncPos(idx);
-
-    return {
-      setIndex: function (next) {
-        var clamped = Math.max(0, Math.min(maxIdx, Number(next) || 0));
-        idx = clamped;
-        syncPos(idx);
-      },
-      destroy: function () {
-        shellEl.removeEventListener('pointerdown', onDown);
-        shellEl.removeEventListener('pointermove', onMove);
-        shellEl.removeEventListener('pointerup', onUp);
-        shellEl.removeEventListener('pointercancel', onUp);
-      }
-    };
-  }
-
-  /* 创建物理刻度尺拨盘组件（直接挂载 attachRulerScrubber + 防手指遮挡悬浮放大镜 Loupe Proxy） */
-  function createRulerWidget(containerEl, cfg) {
-    var values = cfg.values || [];
-    var labels = cfg.labels || values.map(String);
-    var curIdx = Math.max(0, Math.min(values.length - 1, cfg.index || 0));
-    var formatReadout = cfg.formatReadout || function (i) { return labels[i]; };
-    var getLoupeContent = typeof cfg.getLoupeContent === 'function' ? cfg.getLoupeContent : null;
-    var loupeHideTimer = null;
-    var destroyed = false;
-
-    var ticksHtml = '';
-    for (var i = 0; i < values.length; i++) {
-      var x = i * TICK_GAP_PX;
-      ticksHtml +=
-        '<span class="sqx-ml-tick sqx-ml-tick--major' + (i === curIdx ? ' is-active' : '') + '" ' +
-          'data-idx="' + i + '" style="left:' + x + 'px">' +
-          '<span class="sqx-ml-tick-bar"></span>' +
-          '<span class="sqx-ml-tick-lbl font-num">' + esc(labels[i]) + '</span>' +
-        '</span>';
-      if (i < values.length - 1) {
-        for (var k = 1; k <= 4; k++) {
-          var mx = x + (TICK_GAP_PX * k) / 5;
-          ticksHtml +=
-            '<span class="sqx-ml-tick sqx-ml-tick--minor' + (k === 2 ? ' is-mid' : '') + '" ' +
-              'style="left:' + mx.toFixed(1) + 'px">' +
-              '<span class="sqx-ml-tick-bar"></span>' +
-            '</span>';
-        }
-      }
-    }
-
-    containerEl.innerHTML =
-      '<div class="sqx-ml-ruler-card">' +
-        '<div class="sqx-ml-ruler-head">' +
-          '<div class="sqx-ml-ruler-meta">' +
-            '<span class="sqx-ml-ruler-title">' + esc(cfg.title) + '</span>' +
-            (cfg.subtitle ? '<span class="sqx-ml-ruler-sub">' + esc(cfg.subtitle) + '</span>' : '') +
-          '</div>' +
-          '<div class="sqx-ml-ruler-ctrl">' +
-            '<button type="button" class="sqx-ml-step-btn" data-step="-1" aria-label="减小刻度">−</button>' +
-            '<span class="sqx-ml-ruler-val font-num">' + esc(formatReadout(curIdx, values[curIdx])) + '</span>' +
-            '<button type="button" class="sqx-ml-step-btn" data-step="1" aria-label="增大刻度">+</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="sqx-ml-ruler-stage">' +
-          '<div class="sqx-ml-loupe font-num" aria-hidden="true">' +
-            '<span class="sqx-ml-loupe-primary"></span>' +
-            '<span class="sqx-ml-loupe-sep" aria-hidden="true">·</span>' +
-            '<span class="sqx-ml-loupe-secondary"></span>' +
-          '</div>' +
-          '<div class="sqx-ml-ruler-shell" role="slider" tabindex="0" ' +
-            'aria-label="' + esc(cfg.title) + '" ' +
-            'aria-valuemin="0" aria-valuemax="' + Math.max(0, values.length - 1) + '" ' +
-            'aria-valuenow="' + curIdx + '" ' +
-            'aria-valuetext="' + esc(formatReadout(curIdx, values[curIdx])) + '" ' +
-            'style="--sqx-ruler-pos:' + curIdx + '">' +
-            '<div class="sqx-ml-ruler-dial">' +
-              '<div class="sqx-ml-ruler-track">' + ticksHtml + '</div>' +
-            '</div>' +
-            '<div class="sqx-ml-ruler-needle" aria-hidden="true">' +
-              '<span class="sqx-ml-needle-cap"></span>' +
-              '<span class="sqx-ml-needle-stem"></span>' +
-            '</div>' +
-            '<div class="sqx-ml-ruler-fade sqx-ml-ruler-fade--l" aria-hidden="true"></div>' +
-            '<div class="sqx-ml-ruler-fade sqx-ml-ruler-fade--r" aria-hidden="true"></div>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-
-    var shellEl = containerEl.querySelector('.sqx-ml-ruler-shell');
-    var trackEl = containerEl.querySelector('.sqx-ml-ruler-track');
-    var valEl = containerEl.querySelector('.sqx-ml-ruler-val');
-    var loupeEl = containerEl.querySelector('.sqx-ml-loupe');
-    var loupePrimaryEl = containerEl.querySelector('.sqx-ml-loupe-primary');
-    var loupeSepEl = containerEl.querySelector('.sqx-ml-loupe-sep');
-    var loupeSecondaryEl = containerEl.querySelector('.sqx-ml-loupe-secondary');
-    var tickNodes = trackEl.querySelectorAll('.sqx-ml-tick--major');
-    var minusBtn = containerEl.querySelector('[data-step="-1"]');
-    var plusBtn = containerEl.querySelector('[data-step="1"]');
-
-    function refreshLoupe() {
-      if (destroyed || !loupeEl) return;
-      var info = getLoupeContent
-        ? getLoupeContent(curIdx, values[curIdx])
-        : { primary: formatReadout(curIdx, values[curIdx]), secondary: '' };
-      var primary = info && info.primary != null ? String(info.primary) : formatReadout(curIdx, values[curIdx]);
-      var secondary = info && info.secondary ? String(info.secondary) : '';
-      loupePrimaryEl.textContent = primary;
-      loupeSecondaryEl.textContent = secondary;
-      loupeSepEl.hidden = !secondary;
-      loupeSecondaryEl.hidden = !secondary;
-    }
-
-    function setLoupeActive(active) {
-      if (destroyed || !loupeEl) return;
-      if (loupeHideTimer) {
-        clearTimeout(loupeHideTimer);
-        loupeHideTimer = null;
-      }
-      if (active) {
-        refreshLoupe();
-        shellEl.classList.add('is-active');
-        loupeEl.classList.add('is-visible');
-      } else {
-        shellEl.classList.remove('is-active');
-        loupeHideTimer = setTimeout(function () {
-          if (!destroyed && loupeEl) {
-            loupeEl.classList.remove('is-visible');
+    try {
+      if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getModels === 'function') {
+        var list = root.SQX_NATIVE_DATA.getModels();
+        if (Array.isArray(list)) {
+          for (i = 0; i < list.length; i++) {
+            if (list[i] && list[i].key) set[String(list[i].key)] = true;
           }
-          loupeHideTimer = null;
-        }, 180);
+        }
+      }
+    } catch (_) {}
+    try {
+      if (root.SQX_KB && Array.isArray(root.SQX_KB.MODELS)) {
+        for (i = 0; i < root.SQX_KB.MODELS.length; i++) {
+          if (root.SQX_KB.MODELS[i] && root.SQX_KB.MODELS[i].key) {
+            set[String(root.SQX_KB.MODELS[i].key)] = true;
+          }
+        }
+      }
+    } catch (_) {}
+    return set;
+  }
+
+  function matchKbKey(kbSet, m) {
+    var candidates = [];
+    if (m.kb) candidates.push(String(m.kb).trim());
+    if (m.k) candidates.push(String(m.k).trim());
+    for (var i = 0; i < candidates.length; i++) {
+      var cand = candidates[i];
+      if (!cand) continue;
+      if (kbSet[cand]) return cand;
+      try {
+        if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getModelByKey === 'function') {
+          var found = root.SQX_NATIVE_DATA.getModelByKey(cand);
+          if (found && String(found.key) === cand) return cand;
+        }
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  function resolveOrgColor(orgId, orgHex, dark) {
+    var id = String(orgId || '').toLowerCase();
+    if (CORE_ORG_VAR[id]) return CORE_ORG_VAR[id];
+    if (dark && DARK_ORG_HEX[id]) return DARK_ORG_HEX[id];
+    if (orgHex) return orgHex;
+    try {
+      if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getCompanyHex === 'function') {
+        return root.SQX_NATIVE_DATA.getCompanyHex(id);
+      }
+    } catch (_) {}
+    return dark ? '#9ca3af' : '#6e6e73';
+  }
+
+  function buildFallbackSummary(item) {
+    var parts = [];
+    var datePart = item.date ? ('于 ' + item.date + ' 发布') : '收录';
+    var kindPart = item.dec || (item.openWeight ? '开源权重模型' : '闭源前沿模型');
+    parts.push(item.orgName + ' ' + datePart + '的' + kindPart);
+    var archBits = [];
+    if (item.arch && item.arch.tp) {
+      var tp = Number(item.arch.tp);
+      var tpStr = tp >= 1000 ? ((tp / 1000).toFixed(1).replace(/\.0$/, '') + 'T') : (tp + 'B');
+      if (item.arch.ap && Number(item.arch.ap) < tp) {
+        archBits.push(tpStr + ' 总参 / ' + item.arch.ap + 'B 激活');
+      } else {
+        archBits.push(tpStr + ' 参数');
       }
     }
-
-    function handleDragState(st) {
-      var dragging = typeof st === 'boolean' ? st : !!(st && (st.dragging || st.active));
-      setLoupeActive(dragging);
+    if (item.arch && item.arch.ctx) {
+      var ctxStr = formatContextShort(item.arch.ctx);
+      if (ctxStr) archBits.push(ctxStr + ' 上下文');
     }
+    var head = parts[0] + (archBits.length ? '（' + archBits.join(' · ') + '）' : '');
+    var scoreBits = [];
+    if (item.scores.eci != null) scoreBits.push('ECI ' + item.scores.eci.toFixed(1));
+    if (item.scores.gpqa != null) scoreBits.push('GPQA ' + item.scores.gpqa.toFixed(1) + '%');
+    if (item.scores.frontiermath != null) scoreBits.push('FrontierMath ' + item.scores.frontiermath.toFixed(1) + '%');
+    if (scoreBits.length) return head + '；已核验 ' + scoreBits.join('、') + '。';
+    return head + '。';
+  }
 
-    function updateVisualState(idx, emitCallback) {
-      var clamped = Math.max(0, Math.min(values.length - 1, Math.round(idx)));
-      var changed = clamped !== curIdx;
-      curIdx = clamped;
-      for (var i = 0; i < tickNodes.length; i++) {
-        tickNodes[i].classList.toggle('is-active', i === curIdx);
+  function loadNormalizedDataset() {
+    var kbSet = buildKbKeySet();
+    var bd = root.SQX_BENCHMARKS_DATA;
+
+    if (bd && Array.isArray(bd.models) && bd.models.length > 0) {
+      var orgs = bd.orgs || {};
+      var stats = bd.stats || {};
+      var models = [];
+
+      for (var i = 0; i < bd.models.length; i++) {
+        var raw = bd.models[i];
+        if (!raw || !raw.k) continue;
+        var s = raw.s || {};
+        var orgObj = orgs[raw.o] || null;
+        var orgName = (orgObj && (orgObj.zh || orgObj.name)) || raw.o || '其他机构';
+        var orgHex = (orgObj && orgObj.hex) || '';
+        var prIn = raw.pr ? numOrNull(raw.pr.in) : null;
+        var prOut = raw.pr ? numOrNull(raw.pr.out) : null;
+        var pr = ((prIn !== null && prIn > 0) || (prOut !== null && prOut > 0))
+          ? { in: prIn || 0, out: prOut || 0 }
+          : null;
+
+        var item = {
+          key: String(raw.k),
+          name: cleanProse(raw.n || raw.k),
+          orgId: String(raw.o || 'other'),
+          orgName: cleanProse(orgName),
+          orgHex: orgHex,
+          date: String(raw.dt || ''),
+          dateShort: formatYearMonth(raw.dt),
+          openWeight: raw.ow === 1 || raw.ow === true,
+          dec: cleanProse(raw.dec || (raw.ow ? '开源权重' : '闭源旗舰')),
+          kbKey: matchKbKey(kbSet, raw),
+          zh: cleanProse(raw.zh || ''),
+          arch: raw.a || null,
+          price: pr,
+          scores: {
+            eci: s.eci ? numOrNull(s.eci.v) : null,
+            gpqa: s.gpqa_diamond ? numOrNull(s.gpqa_diamond.v) : null,
+            frontiermath: s.frontiermath ? numOrNull(s.frontiermath.v) : null,
+            lmarena: s.lmarena_text ? numOrNull(s.lmarena_text.v) : null,
+            webdev: s.webdev_arena ? numOrNull(s.webdev_arena.v) : null,
+            swe: s.swe_bench_verified ? numOrNull(s.swe_bench_verified.v) : null
+          }
+        };
+        if (!item.zh) item.zh = buildFallbackSummary(item);
+        models.push(item);
       }
-      var text = formatReadout(curIdx, values[curIdx]);
-      valEl.textContent = text;
-      shellEl.setAttribute('aria-valuenow', String(curIdx));
-      shellEl.setAttribute('aria-valuetext', text);
-      minusBtn.disabled = curIdx <= 0;
-      plusBtn.disabled = curIdx >= values.length - 1;
-      if (changed && emitCallback && typeof cfg.onChange === 'function') {
-        cfg.onChange(curIdx, values[curIdx]);
+
+      return {
+        models: models,
+        stats: {
+          rankedModels: Number(stats.rankedModels) || models.length,
+          totalScores: Number(stats.totalScores) || 0,
+          sourcesActive: Number(stats.sourcesActive) || 0
+        }
+      };
+    }
+
+    /* 优雅降级至 SQX_NATIVE_DATA.getBenchmarks(100) */
+    var fallbackRows = [];
+    try {
+      if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getBenchmarks === 'function') {
+        fallbackRows = root.SQX_NATIVE_DATA.getBenchmarks(100) || [];
       }
-      refreshLoupe();
+    } catch (_) {}
+
+    var mapped = [];
+    for (var j = 0; j < fallbackRows.length; j++) {
+      var b = fallbackRows[j];
+      if (!b || !b.key) continue;
+      var fb = {
+        key: String(b.key),
+        name: cleanProse(b.name || b.key),
+        orgId: String(b.org || 'other').toLowerCase(),
+        orgName: cleanProse(b.org || '其他机构'),
+        orgHex: b.orgHex || '',
+        date: String(b.date || ''),
+        dateShort: formatYearMonth(b.date),
+        openWeight: Boolean(b.openWeight),
+        dec: b.openWeight ? '开源权重' : '闭源旗舰',
+        kbKey: matchKbKey(kbSet, { k: b.key }),
+        zh: '',
+        arch: null,
+        price: null,
+        scores: {
+          eci: numOrNull(b.eci),
+          gpqa: numOrNull(b.gpqa),
+          frontiermath: numOrNull(b.frontierMath),
+          lmarena: null,
+          webdev: null,
+          swe: null
+        }
+      };
+      fb.zh = buildFallbackSummary(fb);
+      mapped.push(fb);
     }
-
-    var scrubberCtrl = null;
-    var rulerOpts = {
-      values: values,
-      index: curIdx,
-      onChange: function (nextIdx) {
-        updateVisualState(nextIdx, true);
-      },
-      onDragState: handleDragState
-    };
-
-    if (root.SQX_SPRING && typeof root.SQX_SPRING.attachRulerScrubber === 'function') {
-      scrubberCtrl = root.SQX_SPRING.attachRulerScrubber(shellEl, rulerOpts);
-    } else {
-      scrubberCtrl = createFallbackRuler(shellEl, rulerOpts);
-    }
-
-    minusBtn.disabled = curIdx <= 0;
-    plusBtn.disabled = curIdx >= values.length - 1;
-    refreshLoupe();
-
-    function jumpByButton(nextIdx) {
-      var clamped = Math.max(0, Math.min(values.length - 1, Math.round(nextIdx)));
-      if (clamped === curIdx) return;
-      if (scrubberCtrl && typeof scrubberCtrl.setIndex === 'function') {
-        scrubberCtrl.setIndex(clamped);
-      }
-      safeHaptic('tick');
-      updateVisualState(clamped, true);
-    }
-
-    function onStepClick(e) {
-      var delta = Number(e.currentTarget.getAttribute('data-step')) || 0;
-      jumpByButton(curIdx + delta);
-    }
-
-    /* 同步监听 pointerdown/up/cancel 兜底，确保 Loupe 在任意版本引擎下按住即显、松手 180ms 消隐 */
-    function onShellDown(e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      setLoupeActive(true);
-    }
-    function onShellUp() {
-      setLoupeActive(false);
-    }
-
-    minusBtn.addEventListener('click', onStepClick);
-    plusBtn.addEventListener('click', onStepClick);
-    shellEl.addEventListener('pointerdown', onShellDown);
-    shellEl.addEventListener('pointerup', onShellUp);
-    shellEl.addEventListener('pointercancel', onShellUp);
 
     return {
-      setIndex: function (nextIdx, silent) {
-        var clamped = Math.max(0, Math.min(values.length - 1, Math.round(nextIdx)));
-        if (scrubberCtrl && typeof scrubberCtrl.setIndex === 'function') {
-          try { scrubberCtrl.setIndex(clamped); } catch (_) {}
-        }
-        updateVisualState(clamped, !silent);
-      },
-      refreshLoupe: refreshLoupe,
-      getIndex: function () { return curIdx; },
-      destroy: function () {
-        destroyed = true;
-        if (loupeHideTimer) {
-          clearTimeout(loupeHideTimer);
-          loupeHideTimer = null;
-        }
-        if (scrubberCtrl && typeof scrubberCtrl.destroy === 'function') {
-          try { scrubberCtrl.destroy(); } catch (_) {}
-        }
-        minusBtn.removeEventListener('click', onStepClick);
-        plusBtn.removeEventListener('click', onStepClick);
-        shellEl.removeEventListener('pointerdown', onShellDown);
-        shellEl.removeEventListener('pointerup', onShellUp);
-        shellEl.removeEventListener('pointercancel', onShellUp);
+      models: mapped,
+      stats: {
+        rankedModels: mapped.length,
+        totalScores: 0,
+        sourcesActive: 0
       }
     };
+  }
+
+  /* 电脑端深挖队列读写封装（优先对接 window.SQX_DESK_QUEUE，带安全本地降级） */
+  function readFallbackQueue() {
+    try {
+      var raw = root.localStorage && root.localStorage.getItem(FALLBACK_QUEUE_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeFallbackQueue(list) {
+    try {
+      if (root.localStorage) {
+        root.localStorage.setItem(FALLBACK_QUEUE_KEY, JSON.stringify(list));
+      }
+    } catch (_) {}
+  }
+
+  function isQueuedInDesk(id) {
+    try {
+      var dq = root.SQX_DESK_QUEUE;
+      if (dq) {
+        if (typeof dq.has === 'function') return Boolean(dq.has(id));
+        if (typeof dq.contains === 'function') return Boolean(dq.contains(id));
+        var arr = typeof dq.getAll === 'function' ? dq.getAll()
+          : (typeof dq.list === 'function' ? dq.list() : null);
+        if (Array.isArray(arr)) {
+          for (var i = 0; i < arr.length; i++) {
+            if (arr[i] && arr[i].id === id) return true;
+          }
+          return false;
+        }
+      }
+    } catch (_) {}
+    var fb = readFallbackQueue();
+    for (var j = 0; j < fb.length; j++) {
+      if (fb[j] && fb[j].id === id) return true;
+    }
+    return false;
+  }
+
+  function toggleDeskQueueItem(payload) {
+    try {
+      var dq = root.SQX_DESK_QUEUE;
+      if (dq && typeof dq.toggle === 'function') {
+        var res = dq.toggle(payload);
+        if (typeof res === 'boolean') return res;
+        return isQueuedInDesk(payload.id);
+      }
+    } catch (_) {}
+
+    var list = readFallbackQueue();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === payload.id) {
+        idx = i;
+        break;
+      }
+    }
+    var added = false;
+    if (idx >= 0) {
+      list.splice(idx, 1);
+    } else {
+      list.unshift({
+        id: payload.id,
+        kind: payload.kind,
+        title: payload.title,
+        meta: payload.meta,
+        modelKey: payload.modelKey || '',
+        addedAt: Date.now()
+      });
+      added = true;
+    }
+    writeFallbackQueue(list);
+    return added;
+  }
+
+  function buildDeskQueueMeta(item) {
+    if (item.scores.eci != null) return item.orgName + ' · ECI ' + item.scores.eci.toFixed(1);
+    if (item.scores.gpqa != null) return item.orgName + ' · GPQA ' + item.scores.gpqa.toFixed(1) + '%';
+    if (item.scores.frontiermath != null) return item.orgName + ' · FrontierMath ' + item.scores.frontiermath.toFixed(1) + '%';
+    return item.orgName + ' · ' + item.dateShort;
+  }
+
+  /* 按当前视角排序并计算可视化比例尺 */
+  function buildRankedView(models, tabKey) {
+    var rows = [];
+    var i, m;
+
+    if (tabKey === 'overall') {
+      for (i = 0; i < models.length; i++) {
+        m = models[i];
+        if (m.scores.eci != null) rows.push(m);
+      }
+      rows.sort(function (a, b) {
+        if (b.scores.eci !== a.scores.eci) return b.scores.eci - a.scores.eci;
+        var ag = a.scores.gpqa != null ? a.scores.gpqa : -1;
+        var bg = b.scores.gpqa != null ? b.scores.gpqa : -1;
+        if (bg !== ag) return bg - ag;
+        return b.date.localeCompare(a.date);
+      });
+      var maxEci = rows.length ? rows[0].scores.eci : 200;
+      return {
+        rows: rows.map(function (item) {
+          return {
+            item: item,
+            scoreText: item.scores.eci.toFixed(1),
+            scorePrefix: '',
+            barPct: maxEci > 0 ? Math.max(4, Math.min(100, (item.scores.eci / maxEci) * 100)) : 0
+          };
+        }),
+        count: rows.length
+      };
+    }
+
+    if (tabKey === 'open') {
+      var withEci = [];
+      var gpqaFallback = [];
+      for (i = 0; i < models.length; i++) {
+        m = models[i];
+        if (!m.openWeight) continue;
+        if (m.scores.eci != null) withEci.push(m);
+        else if (m.scores.gpqa != null) gpqaFallback.push(m);
+      }
+      withEci.sort(function (a, b) {
+        if (b.scores.eci !== a.scores.eci) return b.scores.eci - a.scores.eci;
+        var ag = a.scores.gpqa != null ? a.scores.gpqa : -1;
+        var bg = b.scores.gpqa != null ? b.scores.gpqa : -1;
+        if (bg !== ag) return bg - ag;
+        return b.date.localeCompare(a.date);
+      });
+      gpqaFallback.sort(function (a, b) {
+        if (b.scores.gpqa !== a.scores.gpqa) return b.scores.gpqa - a.scores.gpqa;
+        return b.date.localeCompare(a.date);
+      });
+      var maxOpenEci = withEci.length ? withEci[0].scores.eci : 180;
+      var combined = [];
+      for (i = 0; i < withEci.length; i++) {
+        combined.push({
+          item: withEci[i],
+          scoreText: withEci[i].scores.eci.toFixed(1),
+          scorePrefix: '',
+          barPct: maxOpenEci > 0 ? Math.max(4, Math.min(100, (withEci[i].scores.eci / maxOpenEci) * 100)) : 0
+        });
+      }
+      for (i = 0; i < gpqaFallback.length; i++) {
+        combined.push({
+          item: gpqaFallback[i],
+          scoreText: gpqaFallback[i].scores.gpqa.toFixed(1) + '%',
+          scorePrefix: 'GPQA',
+          barPct: Math.max(4, Math.min(100, gpqaFallback[i].scores.gpqa))
+        });
+      }
+      return { rows: combined, count: combined.length };
+    }
+
+    if (tabKey === 'science') {
+      for (i = 0; i < models.length; i++) {
+        m = models[i];
+        if (m.scores.gpqa != null) rows.push(m);
+      }
+      rows.sort(function (a, b) {
+        if (b.scores.gpqa !== a.scores.gpqa) return b.scores.gpqa - a.scores.gpqa;
+        var ae = a.scores.eci != null ? a.scores.eci : -1;
+        var be = b.scores.eci != null ? b.scores.eci : -1;
+        if (be !== ae) return be - ae;
+        return b.date.localeCompare(a.date);
+      });
+      var maxGpqa = rows.length ? rows[0].scores.gpqa : 100;
+      return {
+        rows: rows.map(function (item) {
+          return {
+            item: item,
+            scoreText: item.scores.gpqa.toFixed(1) + '%',
+            scorePrefix: '',
+            barPct: maxGpqa > 0 ? Math.max(4, Math.min(100, (item.scores.gpqa / maxGpqa) * 100)) : 0
+          };
+        }),
+        count: rows.length
+      };
+    }
+
+    /* math (FrontierMath) */
+    for (i = 0; i < models.length; i++) {
+      m = models[i];
+      if (m.scores.frontiermath != null) rows.push(m);
+    }
+    rows.sort(function (a, b) {
+      if (b.scores.frontiermath !== a.scores.frontiermath) return b.scores.frontiermath - a.scores.frontiermath;
+      var ae = a.scores.eci != null ? a.scores.eci : -1;
+      var be = b.scores.eci != null ? b.scores.eci : -1;
+      if (be !== ae) return be - ae;
+      return b.date.localeCompare(a.date);
+    });
+    var maxFm = rows.length ? rows[0].scores.frontiermath : 100;
+    return {
+      rows: rows.map(function (item) {
+        var val = item.scores.frontiermath;
+        var pct = (maxFm > 0 && val > 0) ? Math.max(3, Math.min(100, (val / maxFm) * 100)) : 0;
+        return {
+          item: item,
+          scoreText: val.toFixed(1) + '%',
+          scorePrefix: '',
+          barPct: pct
+        };
+      }),
+      count: rows.length
+    };
+  }
+
+  function buildScoreCells(item, activeTab) {
+    var cells = [];
+    if (item.scores.eci != null) {
+      cells.push({
+        label: 'ECI 综合',
+        value: item.scores.eci.toFixed(1),
+        unit: 'pts',
+        focus: activeTab === 'overall' || activeTab === 'open'
+      });
+    }
+    if (item.scores.gpqa != null) {
+      cells.push({
+        label: 'GPQA 科学',
+        value: item.scores.gpqa.toFixed(1) + '%',
+        unit: '',
+        focus: activeTab === 'science'
+      });
+    }
+    if (item.scores.frontiermath != null) {
+      cells.push({
+        label: 'FrontierMath',
+        value: item.scores.frontiermath.toFixed(1) + '%',
+        unit: '',
+        focus: activeTab === 'math'
+      });
+    }
+    if (item.scores.lmarena != null) {
+      cells.push({
+        label: 'LMArena 盲测',
+        value: String(Math.round(item.scores.lmarena)),
+        unit: 'Elo',
+        focus: false
+      });
+    }
+    if (item.scores.webdev != null) {
+      cells.push({
+        label: 'WebDev 代码',
+        value: String(Math.round(item.scores.webdev)),
+        unit: 'Elo',
+        focus: false
+      });
+    }
+    if (item.price) {
+      cells.push({
+        label: 'API 价格',
+        value: formatPriceVal(item.price.in) + '/' + formatPriceVal(item.price.out),
+        unit: '/1M',
+        isPrice: true,
+        focus: false
+      });
+    } else if (item.scores.swe != null && cells.length < 6) {
+      cells.push({
+        label: 'SWE-bench',
+        value: item.scores.swe.toFixed(1) + '%',
+        unit: '',
+        focus: false
+      });
+    }
+    return cells.slice(0, 6);
   }
 
   function mount(hostEl, options) {
-    if (!hostEl) return { destroy: function () {} };
-    var opts = options || {};
-    var dataApi = root.SQX_NATIVE_DATA;
+    if (!hostEl) {
+      return {
+        destroy: function () {},
+        refresh: function () {}
+      };
+    }
 
-    var flagships = (dataApi && typeof dataApi.getFlagshipModels === 'function')
-      ? dataApi.getFlagshipModels()
-      : [];
-    var currentModel = null;
-    if (opts.initialModelKey && dataApi && typeof dataApi.getModelByKey === 'function') {
-      currentModel = dataApi.getModelByKey(opts.initialModelKey);
+    var opts = options || {};
+    var dataset = loadNormalizedDataset();
+    var modelMap = Object.create(null);
+    var destroyed = false;
+
+    function rebuildModelMap() {
+      modelMap = Object.create(null);
+      for (var i = 0; i < dataset.models.length; i++) {
+        modelMap[dataset.models[i].key] = dataset.models[i];
+      }
     }
-    if (!currentModel) {
-      currentModel = flagships[0] ||
-        (dataApi && typeof dataApi.getModelByKey === 'function' ? dataApi.getModelByKey('deepseek-v3') : null);
-    }
+    rebuildModelMap();
 
     var state = {
-      mode: 'vram',
-      modelKey: (currentModel && currentModel.key) || 'deepseek-v3',
-      model: currentModel,
-      ctxIdx: pickDefaultContextIdx(currentModel),
-      batchIdx: 1,   /* Batch 2 默认便于立见并发 KV 变化 */
-      weightBits: 8, /* FP8 对齐主流百亿/千亿部署口径 */
-      kvBits: 16,
-      tempIdx: 8,    /* 0.8 */
-      topPIdx: 8,    /* 0.9 */
-      sampledIdx: -1,
-      sampleHistory: [],
-      lastVram: null,
-      lastDist: null
+      tab: 'overall',
+      visibleCount: PAGE_SIZE,
+      activeModelKey: null,
+      sheetOpen: false
     };
 
-    var destroyed = false;
-    var rulers = [];
-    var numSpring = null;
-    var pulseSpring = null;
-    var modeSliderCtrl = null;
-    var modeThumbSpring = null;
-
+    /* 渲染主视图 */
     hostEl.innerHTML =
-      '<div class="sqx-ml-root">' +
-        '<div class="sqx-ml-mode-wrap">' +
-          '<div class="sqx-ml-mode-bar" role="tablist" aria-label="实验室模式切换" data-active="vram">' +
-            '<span class="sqx-ml-mode-thumb" aria-hidden="true"></span>' +
-            '<button type="button" class="sqx-ml-mode-btn is-active" role="tab" aria-selected="true" data-mode="vram">显存刻盘</button>' +
-            '<button type="button" class="sqx-ml-mode-btn" role="tab" aria-selected="false" data-mode="sample">采样拨弦</button>' +
+      '<div class="sqx-m2-rd-root">' +
+        '<div class="sqx-m2-rd-sticky">' +
+          '<div class="sqx-m2-rd-seg" role="tablist" aria-label="排行榜维度切换">' +
+            '<div class="sqx-m2-rd-seg-thumb" aria-hidden="true"></div>' +
+            SEGMENTS.map(function (seg) {
+              var on = seg.key === state.tab;
+              return (
+                '<button type="button" class="sqx-m2-rd-seg-btn' + (on ? ' is-active' : '') + '" ' +
+                  'role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-rd-tab="' + seg.key + '">' +
+                  esc(seg.label) +
+                '</button>'
+              );
+            }).join('') +
+          '</div>' +
+          '<div class="sqx-m2-rd-caption">' +
+            '<span class="sqx-m2-rd-caption-main" data-rd-caption></span>' +
+            '<span class="sqx-m2-rd-caption-src" data-rd-src></span>' +
           '</div>' +
         '</div>' +
-
-        /* ==================== MODE 1: 触控显存刻盘 ==================== */
-        '<section class="sqx-ml-panel sqx-ml-panel--vram" data-panel="vram">' +
-          '<div class="sqx-ml-models" role="listbox" aria-label="选择演算模型"></div>' +
-          '<div class="sqx-ml-hero">' +
-            '<div class="sqx-ml-hero-top">' +
-              '<div class="sqx-ml-hero-label-wrap">' +
-                '<span class="sqx-ml-hero-eyebrow">实时显存总占用</span>' +
-                '<span class="sqx-ml-hero-cfg font-num"></span>' +
-              '</div>' +
-              '<span class="sqx-ml-kv-pill font-num"></span>' +
-            '</div>' +
-            '<div class="sqx-ml-hero-readout">' +
-              '<span class="sqx-ml-hero-num font-num">0.0</span>' +
-              '<span class="sqx-ml-hero-unit">GiB</span>' +
-            '</div>' +
-            '<div class="sqx-ml-bar" role="img" aria-label="显存三段占比条">' +
-              '<span class="sqx-ml-seg sqx-ml-seg--w" style="width:70%"></span>' +
-              '<span class="sqx-ml-seg sqx-ml-seg--kv" style="width:20%"></span>' +
-              '<span class="sqx-ml-seg sqx-ml-seg--act" style="width:10%"></span>' +
-            '</div>' +
-            '<div class="sqx-ml-legend font-num"></div>' +
-            '<div class="sqx-ml-gpus" aria-label="主流 GPU 适配估算"></div>' +
-          '</div>' +
-
-          '<div class="sqx-ml-ruler-slot" data-ruler="ctx"></div>' +
-          '<div class="sqx-ml-ruler-slot" data-ruler="batch"></div>' +
-
-          '<div class="sqx-ml-switches">' +
-            '<div class="sqx-ml-sw-card">' +
-              '<div class="sqx-ml-sw-head">' +
-                '<span class="sqx-ml-sw-title">权重精度</span>' +
-                '<span class="sqx-ml-sw-sub">Weights Quant</span>' +
-              '</div>' +
-              '<div class="sqx-ml-seg-ctrl" data-group="weightBits" role="radiogroup" aria-label="权重精度">' +
-                '<button type="button" class="sqx-ml-seg-opt" data-val="16" aria-checked="false">BF16</button>' +
-                '<button type="button" class="sqx-ml-seg-opt is-active" data-val="8" aria-checked="true">FP8</button>' +
-                '<button type="button" class="sqx-ml-seg-opt" data-val="4" aria-checked="false">INT4</button>' +
-              '</div>' +
-            '</div>' +
-            '<div class="sqx-ml-sw-card">' +
-              '<div class="sqx-ml-sw-head">' +
-                '<span class="sqx-ml-sw-title">KV 缓存精度</span>' +
-                '<span class="sqx-ml-sw-sub">KV Cache</span>' +
-              '</div>' +
-              '<div class="sqx-ml-seg-ctrl" data-group="kvBits" role="radiogroup" aria-label="KV 缓存精度">' +
-                '<button type="button" class="sqx-ml-seg-opt is-active" data-val="16" aria-checked="true">BF16</button>' +
-                '<button type="button" class="sqx-ml-seg-opt" data-val="8" aria-checked="false">FP8 KV</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-        '</section>' +
-
-        /* ==================== MODE 2: 采样分布拨弦 ==================== */
-        '<section class="sqx-ml-panel sqx-ml-panel--sample" data-panel="sample" hidden>' +
-          '<div class="sqx-ml-sample-hero">' +
-            '<div class="sqx-ml-prompt-strip">' +
-              '<span class="sqx-ml-prompt-label">预测下一词元</span>' +
-              '<span class="sqx-ml-prompt-text font-mono">The KV bottleneck is solved by …</span>' +
-            '</div>' +
-            '<div class="sqx-ml-entropy-row font-num">' +
-              '<div class="sqx-ml-stat-chip">' +
-                '<span class="sqx-ml-stat-k">香农熵 H</span>' +
-                '<strong class="sqx-ml-stat-v" data-stat="entropy">0.00 bits</strong>' +
-              '</div>' +
-              '<div class="sqx-ml-stat-chip">' +
-                '<span class="sqx-ml-stat-k">有效困惑度</span>' +
-                '<strong class="sqx-ml-stat-v" data-stat="ppl">1.0</strong>' +
-              '</div>' +
-              '<div class="sqx-ml-stat-chip">' +
-                '<span class="sqx-ml-stat-k">核内候选</span>' +
-                '<strong class="sqx-ml-stat-v" data-stat="kept">6 / 6</strong>' +
-              '</div>' +
-            '</div>' +
-            '<div class="sqx-ml-dist" aria-label="6 词元 Softmax 概率分布"></div>' +
-            '<div class="sqx-ml-sample-foot">' +
-              '<div class="sqx-ml-sample-hit">' +
-                '<span class="sqx-ml-regime-pill" data-stat="regime">平衡创造</span>' +
-                '<span class="sqx-ml-last-draw" data-stat="last">拨动参数或点击采样</span>' +
-              '</div>' +
-              '<button type="button" class="sqx-ml-sample-btn" data-action="draw-sample">' +
-                '<span>采样一次</span>' +
-                '<span class="sqx-ml-sample-ico" aria-hidden="true">↻</span>' +
-              '</button>' +
-            '</div>' +
-            '<div class="sqx-ml-history" aria-label="最近采样记录"></div>' +
-          '</div>' +
-
-          '<div class="sqx-ml-ruler-slot" data-ruler="temp"></div>' +
-          '<div class="sqx-ml-ruler-slot" data-ruler="topP"></div>' +
-        '</section>' +
+        '<div class="sqx-m2-rd-list" role="list" aria-label="前沿模型排行榜"></div>' +
+        '<div class="sqx-m2-rd-more-wrap" hidden>' +
+          '<button type="button" class="sqx-m2-rd-more-btn" data-rd-more>展开更多</button>' +
+        '</div>' +
       '</div>';
 
-    var rootEl = hostEl.querySelector('.sqx-ml-root');
-    var modeBarEl = rootEl.querySelector('.sqx-ml-mode-bar');
-    var modeThumbEl = rootEl.querySelector('.sqx-ml-mode-thumb');
-    var vramPanelEl = rootEl.querySelector('[data-panel="vram"]');
-    var samplePanelEl = rootEl.querySelector('[data-panel="sample"]');
+    var rootEl = hostEl.querySelector('.sqx-m2-rd-root');
+    var segEl = rootEl.querySelector('.sqx-m2-rd-seg');
+    var segThumbEl = rootEl.querySelector('.sqx-m2-rd-seg-thumb');
+    var segBtns = Array.prototype.slice.call(rootEl.querySelectorAll('.sqx-m2-rd-seg-btn'));
+    var captionMainEl = rootEl.querySelector('[data-rd-caption]');
+    var captionSrcEl = rootEl.querySelector('[data-rd-src]');
+    var listEl = rootEl.querySelector('.sqx-m2-rd-list');
+    var moreWrapEl = rootEl.querySelector('.sqx-m2-rd-more-wrap');
+    var moreBtnEl = rootEl.querySelector('[data-rd-more]');
 
-    /* Mode 1 DOM refs */
-    var modelsEl = rootEl.querySelector('.sqx-ml-models');
-    var heroCfgEl = rootEl.querySelector('.sqx-ml-hero-cfg');
-    var kvPillEl = rootEl.querySelector('.sqx-ml-kv-pill');
-    var heroNumEl = rootEl.querySelector('.sqx-ml-hero-num');
-    var segWEl = rootEl.querySelector('.sqx-ml-seg--w');
-    var segKvEl = rootEl.querySelector('.sqx-ml-seg--kv');
-    var segActEl = rootEl.querySelector('.sqx-ml-seg--act');
-    var legendEl = rootEl.querySelector('.sqx-ml-legend');
-    var gpusEl = rootEl.querySelector('.sqx-ml-gpus');
+    /* 将 Bottom Sheet 挂载到壳层外（避免被 .sqx-m-stage 的 will-change: transform 裁切或压在 TabBar 下） */
+    var portalHost = (typeof hostEl.closest === 'function' && hostEl.closest('.sqx-m-shell')) ||
+      (typeof document !== 'undefined' && document.body) || hostEl;
+    var overlayEl = document.createElement('div');
+    overlayEl.className = 'sqx-m2-rd-sheet-overlay';
+    overlayEl.setAttribute('aria-hidden', 'true');
+    overlayEl.innerHTML =
+      '<div class="sqx-m2-rd-backdrop" data-rd-close></div>' +
+      '<div class="sqx-m2-rd-sheet" role="dialog" aria-modal="true" aria-label="模型核验详情">' +
+        '<div class="sqx-m2-rd-sheet-handlebar" data-rd-drag-handle>' +
+          '<span class="sqx-m2-rd-handle" aria-hidden="true"></span>' +
+        '</div>' +
+        '<button type="button" class="sqx-m2-rd-close" data-rd-close aria-label="关闭详情">' +
+          '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+            '<path d="M3 3l8 8M11 3l-8 8"/>' +
+          '</svg>' +
+        '</button>' +
+        '<div class="sqx-m2-rd-sheet-body" data-rd-sheet-body></div>' +
+        '<div class="sqx-m2-rd-actions" data-rd-sheet-actions></div>' +
+      '</div>';
+    portalHost.appendChild(overlayEl);
 
-    /* Mode 2 DOM refs */
-    var distEl = rootEl.querySelector('.sqx-ml-dist');
-    var statEntropyEl = rootEl.querySelector('[data-stat="entropy"]');
-    var statPplEl = rootEl.querySelector('[data-stat="ppl"]');
-    var statKeptEl = rootEl.querySelector('[data-stat="kept"]');
-    var statRegimeEl = rootEl.querySelector('[data-stat="regime"]');
-    var statLastEl = rootEl.querySelector('[data-stat="last"]');
-    var historyEl = rootEl.querySelector('.sqx-ml-history');
+    var sheetEl = overlayEl.querySelector('.sqx-m2-rd-sheet');
+    var dragHandleEl = overlayEl.querySelector('[data-rd-drag-handle]');
+    var sheetBodyEl = overlayEl.querySelector('[data-rd-sheet-body]');
+    var sheetActionsEl = overlayEl.querySelector('[data-rd-sheet-actions]');
 
-    function renderModelChips() {
-      var list = flagships.slice();
-      var hasCur = false;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].key === state.modelKey) {
-          hasCur = true;
-          break;
-        }
-      }
-      if (!hasCur && state.model) list.unshift(state.model);
-
-      var html = '';
-      for (var j = 0; j < list.length; j++) {
-        var m = list[j];
-        if (!m) continue;
-        var active = m.key === state.modelKey;
-        var hex = m.companyHex || '#0071e3';
-        html +=
-          '<button type="button" class="sqx-ml-mchip' + (active ? ' is-active' : '') + '" ' +
-            'role="option" aria-selected="' + (active ? 'true' : 'false') + '" ' +
-            'data-model-key="' + esc(m.key) + '">' +
-            '<span class="sqx-ml-dot" style="background:' + esc(hex) + '"></span>' +
-            '<span class="sqx-ml-mchip-name">' + esc(shortDisplayName(m.name)) + '</span>' +
-            '<span class="sqx-ml-mchip-scale font-num">' + esc(formatScaleTag(m)) + '</span>' +
-          '</button>';
-      }
-      modelsEl.innerHTML = html;
-    }
-
-    function animateHeroGiB(targetGiB, instant) {
-      if (root.SQX_SPRING && typeof root.SQX_SPRING.createSpring === 'function') {
-        if (!numSpring) {
-          numSpring = root.SQX_SPRING.createSpring({
-            value: targetGiB,
-            stiffness: 260,
-            damping: 28,
-            mass: 0.8,
-            onUpdate: function (v) {
-              if (!destroyed) heroNumEl.textContent = formatGiB(Math.max(0, v));
-            }
-          });
-          heroNumEl.textContent = formatGiB(targetGiB);
-          return;
-        }
-        if (instant) {
-          numSpring.jump(targetGiB);
-          heroNumEl.textContent = formatGiB(targetGiB);
-        } else {
-          numSpring.setTarget(targetGiB);
-        }
-      } else {
-        heroNumEl.textContent = formatGiB(targetGiB);
-      }
-    }
-
-    function renderVram(instant) {
-      var ctxTokens = CONTEXT_TOKENS[state.ctxIdx] || 131072;
-      var ctxLabel = CONTEXT_LABELS[state.ctxIdx] || '128K';
-      var batchSize = BATCH_VALUES[state.batchIdx] || 1;
-      var cfg = {
-        weightBits: state.weightBits,
-        kvBits: state.kvBits,
-        contextTokens: ctxTokens,
-        batchSize: batchSize
-      };
-
-      var est = (dataApi && typeof dataApi.estimateVram === 'function')
-        ? dataApi.estimateVram(state.modelKey, cfg)
-        : fallbackEstimateVram(state.model, cfg);
-
-      if (!est) est = fallbackEstimateVram(state.model, cfg);
-      state.lastVram = est;
-
-      var wLabel = state.weightBits === 16 ? 'BF16' : (state.weightBits === 8 ? 'FP8' : 'INT4');
-      var kvLabel = state.kvBits === 16 ? 'BF16 KV' : 'FP8 KV';
-      heroCfgEl.textContent = wLabel + ' · ' + kvLabel + ' · ' + ctxLabel + ' · B=' + batchSize;
-
-      var isUndisclosed = !!est.undisclosed || !(Number(est.totalGiB) > 0);
-      if (isUndisclosed) {
-        kvPillEl.textContent = '单 Token KV: 未公开';
-        if (numSpring) numSpring.jump(0);
-        heroNumEl.textContent = '未公开';
-        segWEl.style.width = '0%';
-        segKvEl.style.width = '0%';
-        segActEl.style.width = '0%';
-        legendEl.innerHTML =
-          '<div class="sqx-ml-leg-item"><span class="sqx-ml-leg-top"><span class="sqx-ml-leg-dot sqx-ml-leg-dot--w"></span>权重</span><strong class="sqx-ml-leg-val">闭源未公开</strong></div>' +
-          '<div class="sqx-ml-leg-item"><span class="sqx-ml-leg-top"><span class="sqx-ml-leg-dot sqx-ml-leg-dot--kv"></span>KV 缓存</span><strong class="sqx-ml-leg-val">未公开</strong></div>' +
-          '<div class="sqx-ml-leg-item"><span class="sqx-ml-leg-top"><span class="sqx-ml-leg-dot sqx-ml-leg-dot--act"></span>激活缓冲</span><strong class="sqx-ml-leg-val">未公开</strong></div>';
-      } else {
-        kvPillEl.textContent = '单 Token KV: ' + formatKiB(est.kvPerTokKiB);
-        animateHeroGiB(Number(est.totalGiB) || 0, !!instant);
-
-        /* 三段堆叠占比条（保证总和 100%） */
-        var wPct = Math.max(0, Number(est.weightPct) || 0);
-        var kvPct = Math.max(0, Number(est.kvPct) || 0);
-        var actPct = Math.max(0, Number(est.actPct) || 0);
-        var sumPct = wPct + kvPct + actPct;
-        if (sumPct <= 0) {
-          wPct = 100; kvPct = 0; actPct = 0;
-        } else {
-          wPct = (wPct / sumPct) * 100;
-          kvPct = (kvPct / sumPct) * 100;
-          actPct = Math.max(0, 100 - wPct - kvPct);
-        }
-
-        segWEl.style.width = wPct.toFixed(2) + '%';
-        segKvEl.style.width = kvPct.toFixed(2) + '%';
-        segActEl.style.width = actPct.toFixed(2) + '%';
-
-        legendEl.innerHTML =
-          '<div class="sqx-ml-leg-item">' +
-            '<span class="sqx-ml-leg-top"><span class="sqx-ml-leg-dot sqx-ml-leg-dot--w"></span>权重 Weights</span>' +
-            '<strong class="sqx-ml-leg-val">' + formatGiB(est.weightGiB) + ' GiB <em>' + Math.round(wPct) + '%</em></strong>' +
-          '</div>' +
-          '<div class="sqx-ml-leg-item">' +
-            '<span class="sqx-ml-leg-top"><span class="sqx-ml-leg-dot sqx-ml-leg-dot--kv"></span>KV 缓存</span>' +
-            '<strong class="sqx-ml-leg-val">' + formatGiB(est.kvGiB) + ' GiB <em>' + Math.round(kvPct) + '%</em></strong>' +
-          '</div>' +
-          '<div class="sqx-ml-leg-item">' +
-            '<span class="sqx-ml-leg-top"><span class="sqx-ml-leg-dot sqx-ml-leg-dot--act"></span>激活缓冲</span>' +
-            '<strong class="sqx-ml-leg-val">' + formatGiB(est.actGiB) + ' GiB <em>' + Math.round(actPct) + '%</em></strong>' +
-          '</div>';
-      }
-
-      var gpus = Array.isArray(est.gpus) ? est.gpus.slice(0, 4) : [];
-      var gpuHtml = '';
-      for (var i = 0; i < gpus.length; i++) {
-        var g = gpus[i];
-        var cards = Number(g.minCards) || 0;
-        var cardText = cards > 0 ? (cards + ' 卡') : '未公开';
-        var tierClass = cards <= 0
-          ? 'is-muted'
-          : (cards === 1 ? 'is-ok' : (cards <= 4 ? 'is-mid' : (cards <= 8 ? 'is-warn' : 'is-heavy')));
-        var headroom = Number(g.headroomGiB);
-        var hrText = cards > 0 && isFinite(headroom) && headroom >= 0
-          ? '余 ' + formatGiB(headroom) + 'G'
-          : (g.vramGB ? g.vramGB + 'G/卡' : '');
-        gpuHtml +=
-          '<div class="sqx-ml-gpu-tile">' +
-            '<div class="sqx-ml-gpu-row1">' +
-              '<span class="sqx-ml-gpu-name">' + esc(g.name) + '</span>' +
-              '<span class="sqx-ml-gpu-cards font-num ' + tierClass + '">' + esc(cardText) + '</span>' +
-            '</div>' +
-            '<div class="sqx-ml-gpu-row2 font-num">' +
-              '<span class="sqx-ml-gpu-tps">' + esc(cards > 0 ? formatTokPerSec(g.tokPerSec) : '—') + '</span>' +
-              '<span class="sqx-ml-gpu-hr">' + esc(hrText) + '</span>' +
-            '</div>' +
-          '</div>';
-      }
-      gpusEl.innerHTML = gpuHtml;
-    }
-
-    function renderSamplingChart(pulseIdx) {
-      var temp = TEMP_VALUES[state.tempIdx];
-      var topP = TOP_P_VALUES[state.topPIdx];
-      var dist = computeSamplingDist(temp, topP);
-      state.lastDist = dist;
-
-      statEntropyEl.textContent = dist.entropyBits.toFixed(2) + ' bits';
-      statPplEl.textContent = dist.perplexity.toFixed(2);
-      statKeptEl.textContent = dist.keptCount + ' / ' + SAMPLE_TOKENS.length;
-      statRegimeEl.textContent = dist.regime;
-
-      /* 若首次渲染，搭建 6 条稳定 DOM 轨道以支持 60fps 平滑宽度过渡 */
-      if (!distEl.children.length) {
-        var initHtml = '';
-        for (var i = 0; i < SAMPLE_TOKENS.length; i++) {
-          var tok = SAMPLE_TOKENS[i];
-          initHtml +=
-            '<div class="sqx-ml-tok-row" data-tok-idx="' + i + '">' +
-              '<div class="sqx-ml-tok-meta">' +
-                '<span class="sqx-ml-tok-word font-mono">' + esc(tok.token) + '</span>' +
-                '<span class="sqx-ml-tok-logit font-num">z=' + tok.logit.toFixed(2) + '</span>' +
-              '</div>' +
-              '<div class="sqx-ml-tok-track">' +
-                '<div class="sqx-ml-tok-fill" style="width:0%"></div>' +
-              '</div>' +
-              '<span class="sqx-ml-tok-pct font-num">0.0%</span>' +
-            '</div>';
-        }
-        distEl.innerHTML = initHtml;
-      }
-
-      var rows = distEl.querySelectorAll('.sqx-ml-tok-row');
-      for (var j = 0; j < rows.length; j++) {
-        var row = rows[j];
-        var prob = dist.probs[j] || 0;
-        var pct = prob * 100;
-        var inNucleus = !!dist.activeMask[j];
-        var isSampled = j === state.sampledIdx;
-
-        row.classList.toggle('is-pruned', !inNucleus);
-        row.classList.toggle('is-sampled', isSampled);
-
-        var fill = row.querySelector('.sqx-ml-tok-fill');
-        var pctEl = row.querySelector('.sqx-ml-tok-pct');
-        if (fill) {
-          fill.style.width = (inNucleus ? Math.max(pct, 0.8) : Math.max(dist.rawProbs[j] * 100, 1.5)).toFixed(2) + '%';
-        }
-        if (pctEl) {
-          pctEl.textContent = inNucleus ? pct.toFixed(1) + '%' : '截断';
-        }
-      }
-
-      if (typeof pulseIdx === 'number' && pulseIdx >= 0 && rows[pulseIdx]) {
-        var hitRow = rows[pulseIdx];
-        if (pulseSpring) {
-          try { pulseSpring.stop(); } catch (_) {}
-          pulseSpring = null;
-        }
-        if (root.SQX_SPRING && typeof root.SQX_SPRING.createSpring === 'function') {
-          pulseSpring = root.SQX_SPRING.createSpring({
-            value: 0.96,
-            stiffness: 480,
-            damping: 18,
-            mass: 0.85,
-            onUpdate: function (v) {
-              if (!destroyed) hitRow.style.transform = 'scale(' + v.toFixed(4) + ')';
-            },
-            onRest: function () {
-              if (!destroyed) hitRow.style.transform = '';
-            }
-          });
-          pulseSpring.impulse(1.35);
-          pulseSpring.setTarget(1);
-        }
-      }
-    }
-
-    function renderSampleHistory() {
-      if (!state.sampleHistory.length) {
-        historyEl.innerHTML = '<span class="sqx-ml-hist-empty">点击「采样一次」对比 T=0 确定性与高熵随机波动</span>';
-        return;
-      }
-      var html = '<span class="sqx-ml-hist-lbl">最近采样</span>';
-      for (var i = 0; i < state.sampleHistory.length; i++) {
-        var item = state.sampleHistory[i];
-        html +=
-          '<span class="sqx-ml-hist-chip' + (i === 0 ? ' is-latest' : '') + ' font-mono">' +
-            esc(item.token) +
-          '</span>';
-      }
-      historyEl.innerHTML = html;
-    }
-
-    function drawSample() {
-      var temp = TEMP_VALUES[state.tempIdx];
-      var topP = TOP_P_VALUES[state.topPIdx];
-      var dist = computeSamplingDist(temp, topP);
-
-      var r = Math.random();
-      var acc = 0;
-      var picked = 0;
-      for (var i = 0; i < dist.probs.length; i++) {
-        acc += dist.probs[i];
-        if (r <= acc) {
-          picked = i;
-          break;
-        }
-      }
-      state.sampledIdx = picked;
-      var pickedTok = SAMPLE_TOKENS[picked];
-      state.sampleHistory.unshift({
-        token: pickedTok.token,
-        prob: dist.probs[picked]
-      });
-      if (state.sampleHistory.length > 6) state.sampleHistory.length = 6;
-
-      safeHaptic('pluck');
-      statLastEl.innerHTML = '命中 <strong class="font-mono">' + esc(pickedTok.token) + '</strong> (' + (dist.probs[picked] * 100).toFixed(1) + '%)';
-      renderSamplingChart(picked);
-      renderSampleHistory();
-    }
-
-    function syncModeIndicator(activeBtn, instant) {
-      if (modeSliderCtrl) {
-        try {
-          if (typeof modeSliderCtrl.moveTo === 'function') modeSliderCtrl.moveTo(activeBtn);
-          else if (typeof modeSliderCtrl.update === 'function') modeSliderCtrl.update(activeBtn);
-          else if (typeof modeSliderCtrl.sync === 'function') modeSliderCtrl.sync(activeBtn);
-          return;
-        } catch (_) {}
-      }
-      var target = state.mode === 'sample' ? 1 : 0;
-      if (modeThumbSpring) {
-        if (instant) {
-          modeThumbSpring.jump(target);
-          modeThumbEl.style.transform = 'translate3d(' + (target * 100).toFixed(2) + '%,0,0)';
-        } else {
-          modeThumbSpring.setTarget(target);
-        }
-      }
-    }
-
-    function setMode(nextMode, silent) {
-      var m = nextMode === 'sample' ? 'sample' : 'vram';
-      if (m === state.mode && !silent) return;
-      state.mode = m;
-      modeBarEl.setAttribute('data-active', m);
-      var btns = modeBarEl.querySelectorAll('.sqx-ml-mode-btn');
-      var activeBtn = null;
-      for (var i = 0; i < btns.length; i++) {
-        var active = btns[i].getAttribute('data-mode') === m;
-        btns[i].classList.toggle('is-active', active);
-        btns[i].setAttribute('aria-selected', active ? 'true' : 'false');
-        if (active) activeBtn = btns[i];
-      }
-      syncModeIndicator(activeBtn, !!silent);
-      vramPanelEl.hidden = m !== 'vram';
-      samplePanelEl.hidden = m !== 'sample';
-      if (!silent) safeHaptic('tick');
-      if (m === 'sample') {
-        renderSamplingChart(-1);
-        renderSampleHistory();
-      }
-    }
-
-    function setModel(key, silent) {
-      if (!dataApi || typeof dataApi.getModelByKey !== 'function') return;
-      var nextModel = dataApi.getModelByKey(key);
-      if (!nextModel) return;
-      state.modelKey = nextModel.key;
-      state.model = nextModel;
-      renderModelChips();
-      renderVram(false);
-      if (!silent) safeHaptic('pluck');
-
-      var activeChip = modelsEl.querySelector('.sqx-ml-mchip.is-active');
-      if (activeChip && typeof activeChip.scrollIntoView === 'function') {
-        try {
-          activeChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        } catch (_) {}
-      }
-    }
-
-    /* 顶部双模式切换胶囊接入 SQX_SPRING.attachSlidingIndicator（带真实物理弹簧降级） */
+    /* 分段控制器弹簧滑块（优先对接 SQX_SPRING.attachSlidingIndicator） */
+    var segSlider = null;
     if (root.SQX_SPRING && typeof root.SQX_SPRING.attachSlidingIndicator === 'function') {
       try {
-        modeSliderCtrl = root.SQX_SPRING.attachSlidingIndicator(
-          modeBarEl,
-          '.sqx-ml-mode-btn',
-          'sqx-ml-mode-thumb'
-        );
-        modeBarEl.classList.add('has-spring-slider');
+        segSlider = root.SQX_SPRING.attachSlidingIndicator(segEl, '.sqx-m2-rd-seg-btn', 'sqx-m2-rd-seg-thumb');
       } catch (_) {
-        modeSliderCtrl = null;
+        segSlider = null;
       }
     }
-    if (!modeSliderCtrl && root.SQX_SPRING && typeof root.SQX_SPRING.createSpring === 'function') {
-      modeBarEl.classList.add('has-spring-slider');
-      modeThumbSpring = root.SQX_SPRING.createSpring({
-        value: 0,
-        stiffness: 420,
-        damping: 30,
-        mass: 0.85,
-        onUpdate: function (v) {
-          if (!destroyed && modeThumbEl) {
-            modeThumbEl.style.transform = 'translate3d(' + (v * 100).toFixed(2) + '%,0,0)';
-          }
+    if (!segSlider && segThumbEl) {
+      segThumbEl.classList.add('is-css-fallback');
+    }
+
+    function syncSegThumb(instant) {
+      if (segSlider && typeof segSlider.update === 'function') {
+        segSlider.update(Boolean(instant));
+        return;
+      }
+      if (!segThumbEl) return;
+      var idx = 0;
+      for (var i = 0; i < SEGMENTS.length; i++) {
+        if (SEGMENTS[i].key === state.tab) {
+          idx = i;
+          break;
         }
-      });
+      }
+      if (instant) segThumbEl.classList.add('is-instant');
+      segThumbEl.style.transform = 'translate3d(' + (idx * 100) + '%, 0, 0)';
+      if (instant) {
+        requestAnimationFrame(function () {
+          if (!destroyed && segThumbEl) segThumbEl.classList.remove('is-instant');
+        });
+      }
     }
 
-    function formatVramSecondary() {
-      var est = state.lastVram;
-      if (!est || est.undisclosed || !(Number(est.totalGiB) > 0)) return '未公开';
-      return formatGiB(est.totalGiB) + ' GiB';
-    }
+    var currentView = { rows: [], count: 0 };
 
-    function formatSampleEntropySecondary() {
-      var dist = state.lastDist || computeSamplingDist(TEMP_VALUES[state.tempIdx], TOP_P_VALUES[state.topPIdx]);
-      return '熵 ' + dist.entropyBits.toFixed(2) + 'b';
-    }
-
-    function formatSampleNucleusSecondary() {
-      var dist = state.lastDist || computeSamplingDist(TEMP_VALUES[state.tempIdx], TOP_P_VALUES[state.topPIdx]);
-      return dist.keptCount + '/' + SAMPLE_TOKENS.length + ' 核';
-    }
-
-    /* 挂载四套物理刻度尺拨盘（全部接入 attachRulerScrubber + onDragState 悬浮放大镜） */
-    var ctxRuler = createRulerWidget(rootEl.querySelector('[data-ruler="ctx"]'), {
-      title: '上下文长度',
-      subtitle: 'Context Window',
-      values: CONTEXT_TOKENS,
-      labels: CONTEXT_LABELS,
-      index: state.ctxIdx,
-      formatReadout: function (i) { return CONTEXT_LABELS[i] + ' tok'; },
-      getLoupeContent: function (i) {
-        return { primary: CONTEXT_LABELS[i], secondary: formatVramSecondary() };
-      },
-      onChange: function (idx) {
-        state.ctxIdx = idx;
-        renderVram(false);
+    function renderList() {
+      currentView = buildRankedView(dataset.models, state.tab);
+      var segMeta = SEGMENTS[0];
+      for (var s = 0; s < SEGMENTS.length; s++) {
+        if (SEGMENTS[s].key === state.tab) {
+          segMeta = SEGMENTS[s];
+          break;
+        }
       }
-    });
 
-    var batchRuler = createRulerWidget(rootEl.querySelector('[data-ruler="batch"]'), {
-      title: '并发批大小',
-      subtitle: 'Batch Size',
-      values: BATCH_VALUES,
-      labels: BATCH_VALUES.map(String),
-      index: state.batchIdx,
-      formatReadout: function (i, v) { return 'Batch ' + v; },
-      getLoupeContent: function (i, v) {
-        return { primary: 'Batch ' + v, secondary: formatVramSecondary() };
-      },
-      onChange: function (idx) {
-        state.batchIdx = idx;
-        renderVram(false);
-      }
-    });
+      captionMainEl.textContent = segMeta.metricLabel + ' · 共 ' + currentView.count + ' 台上榜';
+      captionSrcEl.textContent = dataset.stats.sourcesActive > 0
+        ? (dataset.stats.sourcesActive + ' 路信源')
+        : '';
 
-    var tempRuler = createRulerWidget(rootEl.querySelector('[data-ruler="temp"]'), {
-      title: '温度 Temperature',
-      subtitle: '0.0 贪心 → 2.0 发散',
-      values: TEMP_VALUES,
-      labels: TEMP_VALUES.map(function (v) { return v.toFixed(1); }),
-      index: state.tempIdx,
-      formatReadout: function (i, v) { return 'T = ' + v.toFixed(1); },
-      getLoupeContent: function (i, v) {
-        return { primary: 'T = ' + v.toFixed(1), secondary: formatSampleEntropySecondary() };
-      },
-      onChange: function (idx) {
-        state.tempIdx = idx;
-        state.sampledIdx = -1;
-        renderSamplingChart(-1);
-      }
-    });
-
-    var topPRuler = createRulerWidget(rootEl.querySelector('[data-ruler="topP"]'), {
-      title: '核采样 Top-P',
-      subtitle: 'Nucleus Cutoff',
-      values: TOP_P_VALUES,
-      labels: TOP_P_VALUES.map(function (v) { return v.toFixed(1); }),
-      index: state.topPIdx,
-      formatReadout: function (i, v) { return 'p = ' + v.toFixed(2); },
-      getLoupeContent: function (i, v) {
-        return { primary: 'p = ' + v.toFixed(2), secondary: formatSampleNucleusSecondary() };
-      },
-      onChange: function (idx) {
-        state.topPIdx = idx;
-        state.sampledIdx = -1;
-        renderSamplingChart(-1);
-      }
-    });
-
-    rulers.push(ctxRuler, batchRuler, tempRuler, topPRuler);
-
-    function onRootClick(e) {
-      var target = e.target;
-      if (!target || !target.closest) return;
-
-      var modeBtn = target.closest('[data-mode]');
-      if (modeBtn) {
-        setMode(modeBtn.getAttribute('data-mode'), false);
+      if (currentView.rows.length === 0) {
+        listEl.innerHTML = '<div class="sqx-m2-rd-empty">当前维度暂无已核验上榜模型</div>';
+        moreWrapEl.hidden = true;
         return;
       }
 
-      var modelBtn = target.closest('[data-model-key]');
-      if (modelBtn && modelsEl.contains(modelBtn)) {
-        setModel(modelBtn.getAttribute('data-model-key'), false);
-        return;
+      var dark = isDarkTheme(rootEl);
+      var limit = Math.min(state.visibleCount, currentView.rows.length);
+      var html = '';
+
+      for (var i = 0; i < limit; i++) {
+        var row = currentView.rows[i];
+        var m = row.item;
+        var isTop = i < 3;
+        var orgColor = resolveOrgColor(m.orgId, m.orgHex, dark);
+
+        html +=
+          '<button type="button" class="sqx-m2-rd-row' + (isTop ? ' is-top' : '') + '" ' +
+            'role="listitem" data-rd-model="' + esc(m.key) + '" ' +
+            'style="--rd-co:' + esc(orgColor) + '">' +
+            '<span class="sqx-m2-rd-row-l">' +
+              '<span class="sqx-m2-rd-rank' + (isTop ? ' is-top' : '') + '">' + formatRank(i) + '</span>' +
+              '<span class="sqx-m2-rd-ident">' +
+                '<span class="sqx-m2-rd-name-line">' +
+                  '<span class="sqx-m2-rd-dot" aria-hidden="true"></span>' +
+                  '<span class="sqx-m2-rd-name">' + esc(m.name) + '</span>' +
+                '</span>' +
+                '<span class="sqx-m2-rd-sub">' +
+                  esc(m.orgName) + ' · ' + esc(m.dateShort) +
+                  (m.openWeight ? '<span class="sqx-m2-rd-sub-open"> · 开源</span>' : '') +
+                '</span>' +
+              '</span>' +
+            '</span>' +
+            '<span class="sqx-m2-rd-row-r">' +
+              '<span class="sqx-m2-rd-score">' +
+                (row.scorePrefix ? '<span class="sqx-m2-rd-score-tag">' + esc(row.scorePrefix) + '</span>' : '') +
+                esc(row.scoreText) +
+              '</span>' +
+              '<span class="sqx-m2-rd-bar" aria-hidden="true">' +
+                '<span class="sqx-m2-rd-bar-fill" style="width:' + row.barPct.toFixed(1) + '%"></span>' +
+              '</span>' +
+            '</span>' +
+          '</button>';
       }
 
-      var segOpt = target.closest('.sqx-ml-seg-opt');
-      if (segOpt) {
-        var groupEl = segOpt.closest('[data-group]');
-        if (!groupEl) return;
-        var group = groupEl.getAttribute('data-group');
-        var val = Number(segOpt.getAttribute('data-val'));
-        if (!val || state[group] === val) return;
-        state[group] = val;
-        var siblings = groupEl.querySelectorAll('.sqx-ml-seg-opt');
-        for (var i = 0; i < siblings.length; i++) {
-          var active = siblings[i] === segOpt;
-          siblings[i].classList.toggle('is-active', active);
-          siblings[i].setAttribute('aria-checked', active ? 'true' : 'false');
+      listEl.innerHTML = html;
+
+      var remaining = currentView.rows.length - limit;
+      if (remaining > 0) {
+        moreWrapEl.hidden = false;
+        moreBtnEl.textContent = '展开更多 · 剩余 ' + remaining + ' 台';
+      } else {
+        moreWrapEl.hidden = true;
+      }
+    }
+
+    function renderSheetActions(item) {
+      var queueId = 'bench:' + item.key;
+      var queued = isQueuedInDesk(queueId);
+      var html = '';
+
+      if (item.kbKey) {
+        html +=
+          '<button type="button" class="sqx-m2-rd-btn-primary" data-rd-open-kb="' + esc(item.kbKey) + '">' +
+            '查看架构口袋档案 →' +
+          '</button>';
+      }
+
+      html +=
+        '<button type="button" class="sqx-m2-rd-btn-queue' + (queued ? ' is-queued' : '') + '" ' +
+          'data-rd-toggle-queue="' + esc(item.key) + '" aria-pressed="' + (queued ? 'true' : 'false') + '">' +
+          (queued
+            ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.8"/></svg><span>已加入电脑端深挖</span>'
+            : '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg><span>加入电脑端深挖</span>') +
+        '</button>';
+
+      sheetActionsEl.innerHTML = html;
+    }
+
+    function openSheet(modelKey) {
+      var item = modelMap[modelKey];
+      if (!item) return;
+
+      state.activeModelKey = item.key;
+      state.sheetOpen = true;
+      safeHaptic('tick');
+
+      var dark = isDarkTheme(rootEl);
+      var orgColor = resolveOrgColor(item.orgId, item.orgHex, dark);
+      sheetEl.style.setProperty('--rd-co', orgColor);
+      sheetEl.style.transform = '';
+      sheetEl.classList.remove('is-dragging');
+
+      var cells = buildScoreCells(item, state.tab);
+      var gridHtml = '';
+      if (cells.length > 0) {
+        gridHtml = '<div class="sqx-m2-rd-grid">';
+        for (var i = 0; i < cells.length; i++) {
+          var c = cells[i];
+          gridHtml +=
+            '<div class="sqx-m2-rd-cell' + (c.focus ? ' is-focus' : '') + '">' +
+              '<span class="sqx-m2-rd-cell-k">' + esc(c.label) + '</span>' +
+              '<span class="sqx-m2-rd-cell-v' + (c.isPrice ? ' is-price' : '') + '">' +
+                esc(c.value) +
+                (c.unit ? '<span class="sqx-m2-rd-cell-unit">' + esc(c.unit) + '</span>' : '') +
+              '</span>' +
+            '</div>';
         }
+        gridHtml += '</div>';
+      }
+
+      var weightLabel = item.openWeight ? '开源权重' : (item.dec || '闭源旗舰');
+
+      sheetBodyEl.innerHTML =
+        '<div class="sqx-m2-rd-sheet-meta">' +
+          '<span class="sqx-m2-rd-dot" aria-hidden="true"></span>' +
+          '<span class="sqx-m2-rd-sheet-org">' + esc(item.orgName) + '</span>' +
+          (item.date ? '<span class="sqx-m2-rd-sheet-sep">·</span><span>' + esc(item.date) + '</span>' : '') +
+          '<span class="sqx-m2-rd-sheet-sep">·</span><span>' + esc(weightLabel) + '</span>' +
+        '</div>' +
+        '<h2 class="sqx-m2-rd-sheet-title">' + esc(item.name) + '</h2>' +
+        '<p class="sqx-m2-rd-sheet-zh">' + esc(item.zh) + '</p>' +
+        gridHtml;
+
+      sheetBodyEl.scrollTop = 0;
+      renderSheetActions(item);
+
+      overlayEl.classList.add('is-open');
+      overlayEl.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeSheet() {
+      if (!state.sheetOpen) return;
+      state.sheetOpen = false;
+      sheetEl.classList.remove('is-dragging');
+      sheetEl.style.transform = '';
+      overlayEl.classList.remove('is-open');
+      overlayEl.setAttribute('aria-hidden', 'true');
+    }
+
+    function switchSegment(nextKey) {
+      if (nextKey === state.tab) return;
+      var valid = false;
+      for (var i = 0; i < SEGMENTS.length; i++) {
+        if (SEGMENTS[i].key === nextKey) {
+          valid = true;
+          break;
+        }
+      }
+      if (!valid) return;
+      state.tab = nextKey;
+      state.visibleCount = PAGE_SIZE;
+      safeHaptic('tick');
+
+      for (var j = 0; j < segBtns.length; j++) {
+        var on = segBtns[j].getAttribute('data-rd-tab') === nextKey;
+        segBtns[j].classList.toggle('is-active', on);
+        segBtns[j].setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      syncSegThumb(false);
+      renderList();
+
+      /* 切换维度后轻柔回到顶部，方便一眼扫榜首 */
+      if (hostEl && hostEl.scrollTop > 0) {
+        hostEl.scrollTop = 0;
+      }
+    }
+
+    /* 事件绑定 */
+    function onSegClick(e) {
+      var btn = e.target.closest('[data-rd-tab]');
+      if (!btn) return;
+      switchSegment(btn.getAttribute('data-rd-tab'));
+    }
+
+    function onListClick(e) {
+      var row = e.target.closest('[data-rd-model]');
+      if (!row) return;
+      var key = row.getAttribute('data-rd-model');
+      if (key) openSheet(key);
+    }
+
+    function onMoreClick() {
+      safeHaptic('tick');
+      state.visibleCount += PAGE_SIZE;
+      renderList();
+    }
+
+    function onOverlayClick(e) {
+      if (e.target.closest('[data-rd-close]')) {
         safeHaptic('tick');
-        renderVram(false);
+        closeSheet();
         return;
       }
-
-      var drawBtn = target.closest('[data-action="draw-sample"]');
-      if (drawBtn) {
-        drawSample();
+      var kbBtn = e.target.closest('[data-rd-open-kb]');
+      if (kbBtn) {
+        var kbKey = kbBtn.getAttribute('data-rd-open-kb');
+        safeHaptic('pluck');
+        closeSheet();
+        if (kbKey && typeof opts.onOpenModel === 'function') {
+          opts.onOpenModel(kbKey);
+        }
+        return;
+      }
+      var qBtn = e.target.closest('[data-rd-toggle-queue]');
+      if (qBtn) {
+        var mKey = qBtn.getAttribute('data-rd-toggle-queue');
+        var item = modelMap[mKey];
+        if (!item) return;
+        var added = toggleDeskQueueItem({
+          id: 'bench:' + item.key,
+          kind: 'benchmark',
+          title: item.name,
+          meta: buildDeskQueueMeta(item),
+          modelKey: item.kbKey || ''
+        });
+        safeHaptic(added ? 'commitOk' : 'tick');
+        renderSheetActions(item);
+        if (typeof opts.onDeskQueueChange === 'function') {
+          try { opts.onDeskQueueChange(); } catch (_) {}
+        }
       }
     }
 
-    rootEl.addEventListener('click', onRootClick);
+    /* 手柄下拉轻拖关闭手势 */
+    var dragState = { active: false, pointerId: null, startY: 0, dy: 0 };
 
-    /* 首次渲染并同步 Loupe 初始读数 */
-    renderModelChips();
-    renderVram(true);
-    renderSamplingChart(-1);
-    renderSampleHistory();
-    for (var ri = 0; ri < rulers.length; ri++) {
-      if (rulers[ri] && typeof rulers[ri].refreshLoupe === 'function') rulers[ri].refreshLoupe();
+    function onHandleDown(e) {
+      if (!state.sheetOpen) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragState.active = true;
+      dragState.pointerId = e.pointerId;
+      dragState.startY = e.clientY;
+      dragState.dy = 0;
+      sheetEl.classList.add('is-dragging');
+      try { dragHandleEl.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+
+    function onHandleMove(e) {
+      if (!dragState.active || e.pointerId !== dragState.pointerId) return;
+      var dy = Math.max(0, e.clientY - dragState.startY);
+      dragState.dy = dy;
+      sheetEl.style.transform = 'translate3d(0, ' + dy.toFixed(1) + 'px, 0)';
+    }
+
+    function onHandleUp(e) {
+      if (!dragState.active || e.pointerId !== dragState.pointerId) return;
+      dragState.active = false;
+      try { dragHandleEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      sheetEl.classList.remove('is-dragging');
+      if (dragState.dy > 64) {
+        safeHaptic('tick');
+        closeSheet();
+      } else {
+        sheetEl.style.transform = '';
+      }
+      dragState.pointerId = null;
+      dragState.dy = 0;
+    }
+
+    function onKeyDown(e) {
+      if (e.key === 'Escape' && state.sheetOpen) {
+        e.preventDefault();
+        closeSheet();
+      }
+    }
+
+    function onThemeChange() {
+      if (destroyed) return;
+      renderList();
+      if (state.sheetOpen && state.activeModelKey) {
+        var item = modelMap[state.activeModelKey];
+        if (item) {
+          sheetEl.style.setProperty('--rd-co', resolveOrgColor(item.orgId, item.orgHex, isDarkTheme(rootEl)));
+        }
+      }
+    }
+
+    function onDeskQueueEvent() {
+      if (destroyed) return;
+      if (state.sheetOpen && state.activeModelKey && modelMap[state.activeModelKey]) {
+        renderSheetActions(modelMap[state.activeModelKey]);
+      }
+    }
+
+    segEl.addEventListener('click', onSegClick);
+    listEl.addEventListener('click', onListClick);
+    moreBtnEl.addEventListener('click', onMoreClick);
+    overlayEl.addEventListener('click', onOverlayClick);
+    dragHandleEl.addEventListener('pointerdown', onHandleDown);
+    dragHandleEl.addEventListener('pointermove', onHandleMove);
+    dragHandleEl.addEventListener('pointerup', onHandleUp);
+    dragHandleEl.addEventListener('pointercancel', onHandleUp);
+    root.addEventListener('keydown', onKeyDown);
+    root.addEventListener('sqx-native-theme', onThemeChange);
+    root.addEventListener('sqx-desk-queue-change', onDeskQueueEvent);
+
+    /* 首次渲染 */
+    renderList();
+    requestAnimationFrame(function () {
+      if (!destroyed) syncSegThumb(true);
+    });
+
+    function refresh() {
+      if (destroyed) return;
+      if (dataset.models.length === 0) {
+        dataset = loadNormalizedDataset();
+        rebuildModelMap();
+      }
+      syncSegThumb(true);
+      renderList();
+      if (state.sheetOpen && state.activeModelKey && modelMap[state.activeModelKey]) {
+        renderSheetActions(modelMap[state.activeModelKey]);
+      }
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      closeSheet();
+      segEl.removeEventListener('click', onSegClick);
+      listEl.removeEventListener('click', onListClick);
+      moreBtnEl.removeEventListener('click', onMoreClick);
+      overlayEl.removeEventListener('click', onOverlayClick);
+      dragHandleEl.removeEventListener('pointerdown', onHandleDown);
+      dragHandleEl.removeEventListener('pointermove', onHandleMove);
+      dragHandleEl.removeEventListener('pointerup', onHandleUp);
+      dragHandleEl.removeEventListener('pointercancel', onHandleUp);
+      root.removeEventListener('keydown', onKeyDown);
+      root.removeEventListener('sqx-native-theme', onThemeChange);
+      root.removeEventListener('sqx-desk-queue-change', onDeskQueueEvent);
+      if (segSlider && typeof segSlider.destroy === 'function') {
+        try { segSlider.destroy(); } catch (_) {}
+        segSlider = null;
+      }
+      if (overlayEl && overlayEl.parentNode) {
+        overlayEl.parentNode.removeChild(overlayEl);
+      }
+      hostEl.innerHTML = '';
     }
 
     return {
-      setModel: function (key) { setModel(key, true); },
-      setMode: function (m) { setMode(m, true); },
-      destroy: function () {
-        destroyed = true;
-        for (var i = 0; i < rulers.length; i++) {
-          try { rulers[i].destroy(); } catch (_) {}
-        }
-        rulers.length = 0;
-        if (modeSliderCtrl && typeof modeSliderCtrl.destroy === 'function') {
-          try { modeSliderCtrl.destroy(); } catch (_) {}
-        }
-        if (modeThumbSpring) {
-          try { modeThumbSpring.stop(); } catch (_) {}
-        }
-        if (numSpring) {
-          try { numSpring.stop(); } catch (_) {}
-        }
-        if (pulseSpring) {
-          try { pulseSpring.stop(); } catch (_) {}
-        }
-        rootEl.removeEventListener('click', onRootClick);
-        hostEl.innerHTML = '';
-      }
+      destroy: destroy,
+      refresh: refresh,
+      openModel: openSheet,
+      setModel: openSheet
     };
   }
 
   root.SQX_MOBILE_LAB = {
     mount: mount
   };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

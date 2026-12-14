@@ -1,0 +1,1230 @@
+/* ============================================================================
+   三七弦 · 移动端 v2「速查」口袋规格表、单指显卡速算与双模型快比 (mobile-pocket.css)
+   独占作用域：.sqx-m2-pk-*
+   设计基准：Apple Stocks × Flighty × iOS HIG（375px / 390px 零横向溢出）
+   ============================================================================ */
+
+/* ==================== 1. 根容器与吸顶检索头 ==================== */
+.sqx-m2-pk-root {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--n-bg, #ffffff);
+  color: var(--n-ink-1, #1d1d1f);
+  font-family: var(--n-font-sans, 'Inter', 'Noto Sans SC', -apple-system, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.sqx-m2-pk-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 10px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--n-bg, #ffffff);
+  border-bottom: 1px solid var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+}
+
+/* iOS 圆角搜索框 */
+.sqx-m2-pk-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 11px;
+  background: #f5f5f7;
+  transition: box-shadow 180ms var(--n-ease, ease), background-color 180ms var(--n-ease, ease);
+}
+
+.sqx-m2-pk-search:focus-within {
+  background: #f0f0f3;
+  box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.22);
+}
+
+.sqx-m2-pk-search-icon {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  color: var(--n-ink-4, #86868b);
+  pointer-events: none;
+}
+
+.sqx-m2-pk-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--n-ink-1, #1d1d1f);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.3;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.sqx-m2-pk-search-input::placeholder {
+  color: var(--n-ink-4, #86868b);
+  font-weight: 400;
+}
+
+.sqx-m2-pk-search-input::-webkit-search-decoration,
+.sqx-m2-pk-search-input::-webkit-search-cancel-button,
+.sqx-m2-pk-search-input::-webkit-search-results-button,
+.sqx-m2-pk-search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.sqx-m2-pk-search-clear {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(29, 29, 31, 0.14);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 140ms var(--n-snap, ease), background-color 140ms var(--n-ease, ease);
+}
+
+.sqx-m2-pk-search-clear[hidden] {
+  display: none;
+}
+
+.sqx-m2-pk-search-clear:active {
+  transform: scale(0.92);
+  background: rgba(29, 29, 31, 0.24);
+}
+
+/* 单行极简厂商筛选胶囊条 */
+.sqx-m2-pk-vendors {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.sqx-m2-pk-vendors::-webkit-scrollbar {
+  display: none;
+}
+
+.sqx-m2-pk-vchip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 29px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f5f7;
+  color: var(--n-ink-3, #6e6e73);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--n-ease, ease), color 160ms var(--n-ease, ease), transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-pk-vchip:active {
+  transform: scale(0.96);
+}
+
+.sqx-m2-pk-vchip.is-active {
+  background: #1d1d1f;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ==================== 2. 极简细线模型列表 ==================== */
+.sqx-m2-pk-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  background: var(--n-bg, #ffffff);
+  padding-bottom: 24px;
+}
+
+.sqx-m2-pk-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--n-ink-3, #6e6e73);
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-sec-head + .sqx-m2-pk-list {
+  margin-top: 0;
+}
+
+.sqx-m2-pk-sec-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--n-ink-4, #86868b);
+}
+
+.sqx-m2-pk-sec-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--n-accent, #0071e3);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.sqx-m2-pk-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+}
+
+.sqx-m2-pk-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  padding: 13px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--n-ink-1, #1d1d1f);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 120ms var(--n-ease, ease);
+}
+
+.sqx-m2-pk-row::after {
+  content: '';
+  position: absolute;
+  left: 35px;
+  right: 18px;
+  bottom: 0;
+  height: 1px;
+  background: var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+  pointer-events: none;
+}
+
+.sqx-m2-pk-row:last-child::after {
+  display: none;
+}
+
+.sqx-m2-pk-row:active {
+  background: rgba(29, 29, 31, 0.045);
+}
+
+.sqx-m2-pk-row-l {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sqx-m2-pk-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+}
+
+.sqx-m2-pk-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sqx-m2-pk-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-sub {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.35;
+  color: var(--n-ink-3, #6e6e73);
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-row-r {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 44%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-spec {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-spec.is-closed {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-pk-kv {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 450;
+  line-height: 1.35;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+/* 展开其余模型按钮 */
+.sqx-m2-pk-more-wrap {
+  padding: 12px 18px 8px;
+}
+
+.sqx-m2-pk-more-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #f5f5f7;
+  color: var(--n-ink-2, #424245);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 140ms var(--n-ease, ease), transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-pk-more-btn:active {
+  transform: scale(0.985);
+  background: #ececf0;
+}
+
+/* 空结果态 */
+.sqx-m2-pk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 52px 24px;
+  text-align: center;
+}
+
+.sqx-m2-pk-empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-empty-sub {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-pk-empty-btn {
+  margin-top: 4px;
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f5f7;
+  color: var(--n-ink-1, #1d1d1f);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ==================== 3. iOS 原生弹簧底部抽屉（口袋档案卡） ==================== */
+.sqx-m2-pk-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  font-family: var(--n-font-sans, 'Inter', 'Noto Sans SC', -apple-system, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.sqx-m2-pk-overlay[hidden] {
+  display: none;
+}
+
+.sqx-m2-pk-overlay.is-open {
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.sqx-m2-pk-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 250ms var(--n-ease, ease);
+}
+
+.sqx-m2-pk-overlay.is-open .sqx-m2-pk-backdrop {
+  opacity: 1;
+}
+
+.sqx-m2-pk-sheet {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  max-height: 86%;
+  border-radius: 24px 24px 0 0;
+  background: #ffffff;
+  color: var(--n-ink-1, #1d1d1f);
+  box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.16);
+  transform: translate3d(0, 104%, 0);
+  transition: transform 370ms cubic-bezier(0.22, 1.06, 0.36, 1);
+  will-change: transform;
+}
+
+/* 底部延展裙边，防止弹簧微超调露出缝隙 */
+.sqx-m2-pk-sheet::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 40px;
+  background: inherit;
+  pointer-events: none;
+}
+
+.sqx-m2-pk-overlay.is-open .sqx-m2-pk-sheet {
+  transform: translate3d(0, 0, 0);
+}
+
+.sqx-m2-pk-sheet.is-dragging {
+  transition: none;
+}
+
+.sqx-m2-pk-sheet-top {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 18px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sqx-m2-pk-sheet-top:active {
+  cursor: grabbing;
+}
+
+.sqx-m2-pk-grabber {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(29, 29, 31, 0.16);
+}
+
+.sqx-m2-pk-close {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f5f5f7;
+  color: var(--n-ink-3, #6e6e73);
+  cursor: pointer;
+  transition: background-color 140ms var(--n-ease, ease), transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-pk-close:active {
+  transform: scale(0.92);
+  background: #e8e8ed;
+}
+
+.sqx-m2-pk-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 2px 18px 18px;
+}
+
+/* 抽屉顶部信息头 */
+.sqx-m2-pk-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-right: 32px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-meta-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.sqx-m2-pk-dec-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: #f5f5f7;
+  color: var(--n-ink-2, #424245);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.sqx-m2-pk-sheet-title {
+  margin: 7px 0 6px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  color: var(--n-ink-1, #1d1d1f);
+  overflow-wrap: break-word;
+}
+
+.sqx-m2-pk-sheet-summary {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 420;
+  line-height: 1.52;
+  color: var(--n-ink-2, #424245);
+}
+
+/* 2x2 光学四格规格矩阵（无描边色面） */
+.sqx-m2-pk-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.sqx-m2-pk-metric {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f5f5f7;
+}
+
+.sqx-m2-pk-metric-k {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-pk-metric-hint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--n-ink-4, #86868b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-pk-metric-v {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--n-ink-1, #1d1d1f);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-pk-metric-v.is-muted {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+/* ==================== 4. 内置单指口袋显卡速算 ==================== */
+.sqx-m2-pk-gpu-sec {
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+}
+
+.sqx-m2-pk-gpu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sqx-m2-pk-gpu-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sqx-m2-pk-gpu-title {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-gpu-sub {
+  font-size: 11.5px;
+  color: var(--n-ink-4, #86868b);
+}
+
+.sqx-m2-pk-vram-total {
+  flex-shrink: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--n-ink-1, #1d1d1f);
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-vram-total.is-closed {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-pk-closed-box {
+  margin-top: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #f5f5f7;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.48;
+  color: var(--n-ink-2, #424245);
+}
+
+.sqx-m2-pk-closed-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+/* 精度与上下文双分段控条 */
+.sqx-m2-pk-gpu-ctrls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sqx-m2-pk-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px;
+  border-radius: 10px;
+  background: #f5f5f7;
+  min-width: 0;
+}
+
+.sqx-m2-pk-seg-btn {
+  height: 27px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--n-ink-3, #6e6e73);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms var(--n-ease, ease), color 150ms var(--n-ease, ease), box-shadow 150ms var(--n-ease, ease);
+}
+
+.sqx-m2-pk-seg-btn.is-active {
+  background: #ffffff;
+  color: var(--n-ink-1, #1d1d1f);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+}
+
+/* 三列实时显卡适配卡片 */
+.sqx-m2-pk-gpu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sqx-m2-pk-gpu-card {
+  min-width: 0;
+  padding: 10px 9px;
+  border-radius: 13px;
+  background: #f5f5f7;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-gpu-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--n-ink-3, #6e6e73);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-pk-gpu-cards {
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: var(--n-ink-1, #1d1d1f);
+  white-space: nowrap;
+}
+
+.sqx-m2-pk-gpu-cards.is-single {
+  color: var(--n-green, #0c6e54);
+}
+
+.sqx-m2-pk-gpu-tps {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sqx-m2-pk-vram-break {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--n-ink-4, #86868b);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+/* ==================== 5. 抽屉内双模型快比 ==================== */
+.sqx-m2-pk-cmp-sec {
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+}
+
+.sqx-m2-pk-cmp-sec[hidden] {
+  display: none;
+}
+
+.sqx-m2-pk-cmp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sqx-m2-pk-cmp-title {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-cmp-close {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--n-ink-3, #6e6e73);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.sqx-m2-pk-peers {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 10px -18px 0;
+  padding: 0 18px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.sqx-m2-pk-peers::-webkit-scrollbar {
+  display: none;
+}
+
+.sqx-m2-pk-peer {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #f5f5f7;
+  color: var(--n-ink-2, #424245);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms var(--n-ease, ease), color 150ms var(--n-ease, ease), transform 130ms var(--n-snap, ease);
+}
+
+.sqx-m2-pk-peer:active {
+  transform: scale(0.96);
+}
+
+.sqx-m2-pk-peer.is-active {
+  background: #1d1d1f;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sqx-m2-pk-peer-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.sqx-m2-pk-cmp-table {
+  margin-top: 12px;
+  border-radius: 14px;
+  background: #f5f5f7;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.sqx-m2-pk-cmp-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+}
+
+.sqx-m2-pk-cmp-row:last-child {
+  border-bottom: 0;
+}
+
+.sqx-m2-pk-cmp-row.is-head {
+  padding-top: 10px;
+  padding-bottom: 9px;
+  background: rgba(29, 29, 31, 0.03);
+}
+
+.sqx-m2-pk-cmp-k {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+  white-space: nowrap;
+}
+
+.sqx-m2-pk-cmp-col {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-cmp-col-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-pk-cmp-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-cmp-val.is-muted {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+/* ==================== 6. 抽屉吸底双按钮底栏 ==================== */
+.sqx-m2-pk-sheet-foot {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 10px;
+  padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: #ffffff;
+  border-top: 1px solid var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+}
+
+.sqx-m2-pk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--n-ease, ease), color 160ms var(--n-ease, ease), transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-pk-btn:active {
+  transform: scale(0.97);
+}
+
+.sqx-m2-pk-btn-cmp {
+  background: #f5f5f7;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-pk-btn-cmp.is-active {
+  background: var(--n-accent-soft, rgba(0, 113, 227, 0.11));
+  color: var(--n-accent, #0071e3);
+}
+
+.sqx-m2-pk-btn-desk {
+  background: #1d1d1f;
+  color: #ffffff;
+}
+
+.sqx-m2-pk-btn-desk.is-saved {
+  background: var(--n-accent, #0071e3);
+  color: #ffffff;
+}
+
+/* ==================== 7. 窄屏 375px 精调 ==================== */
+@media (max-width: 380px) {
+  .sqx-m2-pk-head {
+    padding: 9px 14px 9px;
+  }
+
+  .sqx-m2-pk-vendors {
+    margin: 0 -14px;
+    padding: 0 14px;
+  }
+
+  .sqx-m2-pk-sec-head {
+    padding: 13px 15px 5px;
+  }
+
+  .sqx-m2-pk-row {
+    padding: 12px 15px;
+    gap: 10px;
+  }
+
+  .sqx-m2-pk-row::after {
+    left: 32px;
+    right: 15px;
+  }
+
+  .sqx-m2-pk-sheet-body {
+    padding: 2px 15px 16px;
+  }
+
+  .sqx-m2-pk-peers {
+    margin: 10px -15px 0;
+    padding: 0 15px;
+  }
+
+  .sqx-m2-pk-sheet-foot {
+    padding: 11px 15px calc(13px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .sqx-m2-pk-seg-btn {
+    padding: 0 8.5px;
+    font-size: 11.5px;
+  }
+
+  .sqx-m2-pk-cmp-row {
+    grid-template-columns: 66px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    padding: 8.5px 10px;
+  }
+
+  .sqx-m2-pk-btn {
+    font-size: 13.5px;
+  }
+}
+
+/* ==================== 8. 黑曜石暗场模式 (:root[data-theme="dark"]) ==================== */
+:root[data-theme="dark"] .sqx-m2-pk-root,
+:root[data-theme="dark"] .sqx-m2-pk-head,
+:root[data-theme="dark"] .sqx-m2-pk-scroll {
+  background: #0d0e12;
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-head {
+  border-bottom-color: rgba(255, 255, 255, 0.085);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-search {
+  background: #1c1e26;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-search:focus-within {
+  background: #21242e;
+  box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.34);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-search-clear {
+  background: rgba(255, 255, 255, 0.22);
+  color: #0d0e12;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-vchip {
+  background: #181a22;
+  color: #8e919d;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-vchip.is-active {
+  background: #f5f5f7;
+  color: #0d0e12;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-row:active {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-more-btn,
+:root[data-theme="dark"] .sqx-m2-pk-empty-btn {
+  background: #181a22;
+  color: #c8cad2;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-more-btn:active {
+  background: #222531;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-dot.is-dark-co,
+:root[data-theme="dark"] .sqx-m2-pk-meta-dot.is-dark-co,
+:root[data-theme="dark"] .sqx-m2-pk-peer-dot.is-dark-co {
+  background: #d0d5e0 !important;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-backdrop {
+  background: rgba(0, 0, 0, 0.56);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-sheet {
+  background: #16181f;
+  color: #f5f5f7;
+  box-shadow: 0 -18px 52px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-grabber {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-close {
+  background: #242733;
+  color: #9da0ad;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-close:active {
+  background: #303444;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-dec-tag {
+  background: #222531;
+  color: #c8cad2;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-metric,
+:root[data-theme="dark"] .sqx-m2-pk-closed-box,
+:root[data-theme="dark"] .sqx-m2-pk-seg,
+:root[data-theme="dark"] .sqx-m2-pk-gpu-card,
+:root[data-theme="dark"] .sqx-m2-pk-cmp-table {
+  background: #1f222c;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-seg-btn.is-active {
+  background: #2f3342;
+  color: #f5f5f7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.34);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-peer {
+  background: #1f222c;
+  color: #c8cad2;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-peer.is-active {
+  background: #f5f5f7;
+  color: #0d0e12;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-peer.is-active .sqx-m2-pk-peer-dot.is-dark-co {
+  background: #2b303a !important;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-cmp-row.is-head {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-sheet-foot {
+  background: #16181f;
+  border-top-color: rgba(255, 255, 255, 0.085);
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-btn-cmp {
+  background: #222531;
+  color: #f5f5f7;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-btn-cmp.is-active {
+  background: rgba(10, 132, 255, 0.20);
+  color: #5ac8fa;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-btn-desk {
+  background: #f5f5f7;
+  color: #0d0e12;
+}
+
+:root[data-theme="dark"] .sqx-m2-pk-btn-desk.is-saved {
+  background: #0a84ff;
+  color: #ffffff;
+}

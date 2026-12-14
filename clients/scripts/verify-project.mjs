@@ -122,6 +122,9 @@ const cssFiles = [
   'native-ui/desktop/desktop-app.css',
   'native-ui/mobile/mobile-shell.css',
   'native-ui/mobile/mobile-modules.css',
+  'native-ui/mobile/mobile-today.css',
+  'native-ui/mobile/mobile-pocket.css',
+  'native-ui/mobile/mobile-radar.css',
 ];
 for (const f of cssFiles) {
   const css = fs.readFileSync(mustExist(f), 'utf8');

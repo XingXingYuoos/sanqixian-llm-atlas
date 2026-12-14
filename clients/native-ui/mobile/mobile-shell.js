@@ -1,41 +1,207 @@
 /* ============================================================================
-   三七弦原生移动端 · 主壳、底部四栏导航、Spotlight 快搜与「我的」页 (mobile/mobile-shell.js)
-   暴露：window.SQX_MOBILE_APP = { mount(containerEl) }
+   三七弦原生移动端 v2 · 主壳、桌面接力队列、Spotlight 快搜与「我的」页
+   (mobile/mobile-shell.js)
+   暴露：
+     - window.SQX_DESK_QUEUE = { list, has, toggle, remove, clear }
+     - window.SQX_MOBILE_APP = { mount, openTab, openModel }
    挂载契约：
-     - today -> SQX_MOBILE_DECK.mount(host, { onProgressChange })
-     - atlas -> SQX_MOBILE_ATLAS.mount(host, { onOpenLab })
-     - lab   -> SQX_MOBILE_LAB.mount(host, { initialModelKey })
-     - me    -> 原生「我的」成长圆环、待复盘抽屉、触控丝弦微响开关与离线数据摘要
+     - today -> SQX_MOBILE_DECK.mount(host, { onProgressChange, onOpenModel, onOpenRadar, onDeskQueueChange })
+     - atlas -> SQX_MOBILE_ATLAS.mount(host, { onDeskQueueChange })
+     - lab   -> SQX_MOBILE_LAB.mount(host, { onOpenModel, onDeskQueueChange })
+     - me    -> 丝弦段位、电脑端深挖接力清单与 iOS 分组设置
    ============================================================================ */
 (function (root) {
   'use strict';
 
-  const TABS = [
-    { key: 'today', navLabel: '今日', title: '今日三弦' },
-    { key: 'atlas', navLabel: '展廊', title: '架构解剖' },
-    { key: 'lab',   navLabel: '实验', title: '触控实验' },
+  /* ==================== 0. 跨模块电脑端深挖接力队列 (SQX_DESK_QUEUE) ==================== */
+  var DESK_QUEUE_KEY = 'sqx_native_desk_queue_v1';
+
+  function normalizeQueueItem(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = String(raw.id == null ? '' : raw.id).trim();
+    if (!id) return null;
+    return {
+      id: id,
+      kind: String(raw.kind || 'model').trim() || 'model',
+      title: String(raw.title || id).trim(),
+      meta: String(raw.meta || '').trim(),
+      modelKey: raw.modelKey ? String(raw.modelKey).trim() : '',
+    };
+  }
+
+  function loadDeskQueueFromStorage() {
+    try {
+      if (typeof root.localStorage === 'undefined' || !root.localStorage) return [];
+      var raw = root.localStorage.getItem(DESK_QUEUE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      var seen = Object.create(null);
+      var out = [];
+      for (var i = 0; i < parsed.length; i++) {
+        var item = normalizeQueueItem(parsed[i]);
+        if (item && !seen[item.id]) {
+          seen[item.id] = true;
+          out.push(item);
+        }
+      }
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  var _deskQueueCache = loadDeskQueueFromStorage();
+
+  function cloneDeskQueue() {
+    return _deskQueueCache.map(function (item) {
+      return {
+        id: item.id,
+        kind: item.kind,
+        title: item.title,
+        meta: item.meta,
+        modelKey: item.modelKey,
+      };
+    });
+  }
+
+  function persistDeskQueueAndDispatch() {
+    try {
+      if (typeof root.localStorage !== 'undefined' && root.localStorage) {
+        root.localStorage.setItem(DESK_QUEUE_KEY, JSON.stringify(_deskQueueCache));
+      }
+    } catch (_) {}
+    var snapshot = cloneDeskQueue();
+    try {
+      if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+        root.dispatchEvent(new root.CustomEvent('sqx-desk-queue', { detail: snapshot }));
+        root.dispatchEvent(new root.CustomEvent('sqx-desk-queue-change', { detail: snapshot }));
+      }
+    } catch (_) {}
+    return snapshot;
+  }
+
+  var deskQueueApi = {
+    list: function () {
+      return cloneDeskQueue();
+    },
+    has: function (id) {
+      var target = String(id == null ? '' : id).trim();
+      if (!target) return false;
+      for (var i = 0; i < _deskQueueCache.length; i++) {
+        if (_deskQueueCache[i].id === target) return true;
+      }
+      return false;
+    },
+    toggle: function (item) {
+      var normalized = normalizeQueueItem(item);
+      if (!normalized) return false;
+      var idx = -1;
+      for (var i = 0; i < _deskQueueCache.length; i++) {
+        if (_deskQueueCache[i].id === normalized.id) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx !== -1) {
+        _deskQueueCache.splice(idx, 1);
+        persistDeskQueueAndDispatch();
+        return false;
+      }
+      _deskQueueCache.unshift(normalized);
+      persistDeskQueueAndDispatch();
+      return true;
+    },
+    remove: function (id) {
+      var target = String(id == null ? '' : id).trim();
+      if (!target) return false;
+      var prevLen = _deskQueueCache.length;
+      _deskQueueCache = _deskQueueCache.filter(function (x) { return x.id !== target; });
+      if (_deskQueueCache.length !== prevLen) {
+        persistDeskQueueAndDispatch();
+        return true;
+      }
+      return false;
+    },
+    clear: function () {
+      if (_deskQueueCache.length === 0) return;
+      _deskQueueCache = [];
+      persistDeskQueueAndDispatch();
+    },
+  };
+
+  root.SQX_DESK_QUEUE = deskQueueApi;
+
+  if (typeof root.addEventListener === 'function') {
+    root.addEventListener('storage', function (ev) {
+      if (ev && ev.key === DESK_QUEUE_KEY) {
+        _deskQueueCache = loadDeskQueueFromStorage();
+        try {
+          if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+            var synced = cloneDeskQueue();
+            root.dispatchEvent(new root.CustomEvent('sqx-desk-queue', { detail: synced }));
+            root.dispatchEvent(new root.CustomEvent('sqx-desk-queue-change', { detail: synced }));
+          }
+        } catch (_) {}
+      }
+    });
+  }
+
+  /* ==================== 1. 常量与官方方章微标 ==================== */
+  var TABS = [
+    { key: 'today', navLabel: '今日', title: '今日' },
+    { key: 'atlas', navLabel: '速查', title: '口袋速查' },
+    { key: 'lab',   navLabel: '榜单', title: '前沿榜单' },
     { key: 'me',    navLabel: '我的', title: '我的' },
   ];
 
-  const SPOTLIGHT_QUICK_CHIPS = [
+  var SPOTLIGHT_QUICK_CHIPS = [
     'DeepSeek-V3',
     'MLA',
     'Qwen3',
-    'RoPE',
+    'Claude Fable',
     'MoE',
-    'FlashAttention',
   ];
 
-  const SEARCH_TYPE_LABEL = {
-    model: '模型',
-    operator: '算子',
-    interview: '面经',
-    benchmark: '榜单',
-    action: '快捷',
+  var RANK_TITLES = [
+    '一弦 · 启蒙学徒',
+    '二弦 · 模型观察者',
+    '三弦 · 架构解构师',
+    '四弦 · 算子手撕者',
+    '五弦 · 系统调优师',
+    '六弦 · 推理架构师',
+    '七弦 · 首席研判者',
+  ];
+
+  var KIND_META = {
+    model: { label: '模型速查', color: '#0071e3' },
+    radar: { label: '前沿榜单', color: '#d4881a' },
+    benchmark: { label: '前沿榜单', color: '#d4881a' },
+    dilemma: { label: '架构直觉', color: '#3961df' },
+    interview: { label: '面经要点', color: '#0e84a2' },
+    operator: { label: '算子深挖', color: '#7048d6' },
+    card: { label: '今日直觉', color: '#0c6e54' },
   };
 
-  const DAILY_GOAL = 10;
+  /* 仅当 ../icons/128x128.png 加载失败时启用：哑光深炭 #292824 方章 + 3 象牙粗弦 + 7 暖铜细弦 */
+  var BRAND_FALLBACK_SVG =
+    '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
+      '<rect width="32" height="32" fill="#292824"/>' +
+      '<path d="M-0.5 6.5 Q5.6 16.5 10.2 32.5" stroke="#E8E0CE" stroke-width="1.35" stroke-linecap="round"/>' +
+      '<path d="M0.2 -0.5 Q7.6 13.5 13.6 32.5" stroke="#E8E0CE" stroke-width="1.35" stroke-linecap="round"/>' +
+      '<path d="M4.8 -0.5 Q12.2 13 17.5 32.5" stroke="#E8E0CE" stroke-width="1.35" stroke-linecap="round"/>' +
+      '<path d="M27.5 -0.5 Q18.4 14 14.0 32.5" stroke="#B5A388" stroke-width="0.74" stroke-opacity="0.92"/>' +
+      '<path d="M30.5 -0.5 Q21.1 14.5 16.3 32.5" stroke="#B5A388" stroke-width="0.72" stroke-opacity="0.90"/>' +
+      '<path d="M32.5 1.8 Q23.2 15.5 18.5 32.5" stroke="#B5A388" stroke-width="0.70" stroke-opacity="0.88"/>' +
+      '<path d="M32.5 5.2 Q25.0 17.0 20.6 32.5" stroke="#B5A388" stroke-width="0.70" stroke-opacity="0.86"/>' +
+      '<path d="M32.5 8.8 Q26.8 18.8 22.8 32.5" stroke="#B5A388" stroke-width="0.68" stroke-opacity="0.84"/>' +
+      '<path d="M32.5 12.6 Q28.4 21.0 24.9 32.5" stroke="#B5A388" stroke-width="0.68" stroke-opacity="0.82"/>' +
+      '<path d="M32.5 16.6 Q29.9 23.2 27.0 32.5" stroke="#B5A388" stroke-width="0.66" stroke-opacity="0.78"/>' +
+    '</svg>';
 
+  var activeInstance = null;
+
+  /* ==================== 2. 工具函数 ==================== */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -47,7 +213,7 @@
 
   function haptic(method) {
     try {
-      const h = root.SQX_HAPTICS;
+      var h = root.SQX_HAPTICS;
       if (h && typeof h[method] === 'function') h[method]();
     } catch (_) {}
   }
@@ -87,17 +253,26 @@
   }
 
   function setThemeSafe(mode) {
-    const next = mode === 'dark' ? 'dark' : 'light';
+    var next = mode === 'dark' ? 'dark' : 'light';
     try {
       if (root.SQX_THEME && typeof root.SQX_THEME.setTheme === 'function') {
         root.SQX_THEME.setTheme(next);
-        return next;
+      } else {
+        if (typeof document !== 'undefined' && document.documentElement) {
+          document.documentElement.setAttribute('data-theme', next);
+        }
+        try {
+          if (typeof root.localStorage !== 'undefined' && root.localStorage) {
+            root.localStorage.setItem('sqx_native_theme', next);
+          }
+        } catch (_) {}
+        if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+          root.dispatchEvent(new root.CustomEvent('sqx-native-theme', { detail: { theme: next } }));
+        }
       }
-      if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.setAttribute('data-theme', next);
-      }
-      if (typeof root.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-        root.dispatchEvent(new CustomEvent('sqx-native-theme', { detail: { theme: next } }));
+      if (typeof document !== 'undefined') {
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', next === 'dark' ? '#0d0e12' : '#ffffff');
       }
     } catch (_) {}
     return next;
@@ -106,146 +281,137 @@
   function getProgressSafe() {
     try {
       if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getProgress === 'function') {
-        const p = root.SQX_NATIVE_DATA.getProgress();
+        var p = root.SQX_NATIVE_DATA.getProgress();
         return {
           masteredIds: Array.isArray(p && p.masteredIds) ? p.masteredIds : [],
           reviewIds: Array.isArray(p && p.reviewIds) ? p.reviewIds : [],
           streakDays: (p && Number(p.streakDays)) || 1,
           todayDone: (p && Number(p.todayDone)) || 0,
-          notes: (p && p.notes) || {},
         };
       }
     } catch (_) {}
-    return { masteredIds: [], reviewIds: [], streakDays: 1, todayDone: 0, notes: {} };
+    return { masteredIds: [], reviewIds: [], streakDays: 1, todayDone: 0 };
   }
 
-  function getOfflineCounts() {
-    let models = 154;
-    let interviews = 44;
-    let operators = 18;
+  function getAllModelsSafe() {
     try {
-      const data = root.SQX_NATIVE_DATA;
-      if (data) {
-        if (typeof data.getModels === 'function') {
-          const m = data.getModels();
-          if (Array.isArray(m) && m.length > 0) models = m.length;
-        }
-        if (typeof data.getOperators === 'function') {
-          const o = data.getOperators();
-          if (Array.isArray(o) && o.length > 0) operators = o.length;
-        }
-        if (typeof data.getDeckCards === 'function') {
-          const iv = data.getDeckCards('interview');
-          if (Array.isArray(iv) && iv.length > 0) interviews = Math.max(interviews, iv.length);
-        }
+      if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getModels === 'function') {
+        var list = root.SQX_NATIVE_DATA.getModels();
+        if (Array.isArray(list)) return list;
       }
     } catch (_) {}
-    return { models: models, interviews: interviews, operators: operators };
+    return [];
   }
 
-  function calcTierFromProgress(progress) {
-    const mastered = progress.masteredIds.length;
-    if (mastered >= 36) return 7;
-    if (mastered >= 26) return 6;
-    if (mastered >= 18) return 5;
-    if (mastered >= 11) return 4;
-    if (mastered >= 6) return 3;
-    if (mastered >= 2) return 2;
-    return 1;
-  }
-
-  function renderAvatarSafe(tier, surface) {
-    const isDark = surface === 'dark';
+  function getAllBenchmarksSafe() {
     try {
-      if (root.SQX_AVATAR_RING && typeof root.SQX_AVATAR_RING.renderAvatar === 'function') {
-        return root.SQX_AVATAR_RING.renderAvatar({
-          tier: tier,
-          size: 'me',
-          name: '三七弦学习者',
-          surface: isDark ? 'dark' : 'light',
+      if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getBenchmarks === 'function') {
+        var list = root.SQX_NATIVE_DATA.getBenchmarks(9999);
+        if (Array.isArray(list) && list.length > 0) return list;
+      }
+    } catch (_) {}
+    try {
+      var bd = root.SQX_BENCHMARKS_DATA;
+      if (bd && Array.isArray(bd.models)) {
+        var orgs = bd.orgs || {};
+        return bd.models.map(function (m) {
+          var s = m.s || {};
+          var orgObj = orgs[m.o] || null;
+          var orgName = (orgObj && (orgObj.zh || orgObj.name)) || m.o || 'Other';
+          return {
+            key: String(m.k || ''),
+            name: String(m.n || m.k || ''),
+            org: orgName,
+            orgHex: (root.SQX_NATIVE_DATA && root.SQX_NATIVE_DATA.getCompanyHex)
+              ? root.SQX_NATIVE_DATA.getCompanyHex(m.o || orgName)
+              : '#6e6e73',
+            date: String(m.dt || ''),
+            openWeight: Boolean(m.ow),
+            eci: s.eci && Number.isFinite(s.eci.v) ? s.eci.v : null,
+            gpqa: s.gpqa_diamond && Number.isFinite(s.gpqa_diamond.v) ? s.gpqa_diamond.v : null,
+          };
         });
       }
     } catch (_) {}
-    return (
-      '<span class="sqx-m-avatar-fallback" aria-label="三七弦学习者">' +
-        '<svg viewBox="0 0 58 58" width="58" height="58" aria-hidden="true">' +
-          '<circle cx="29" cy="29" r="26" fill="none" stroke="' + (isDark ? 'rgba(10,132,255,0.42)' : 'rgba(0,113,227,0.22)') + '" stroke-width="3"/>' +
-          '<circle cx="29" cy="29" r="20" fill="' + (isDark ? '#232732' : '#1d1d1f') + '"/>' +
-          '<text x="29" y="34" text-anchor="middle" fill="#f5f5f7" font-size="16" font-weight="700">研</text>' +
-        '</svg>' +
-      '</span>'
-    );
+    return [];
   }
 
-  function renderTierLabelSafe(tier) {
+  function getOfflineCounts() {
+    var models = getAllModelsSafe().length || 154;
+    var benchmarks = getAllBenchmarksSafe().length || 312;
+    return { models: models, benchmarks: benchmarks };
+  }
+
+  function calcRankTitle(masteredCount) {
+    var n = Number(masteredCount) || 0;
+    var tier = 1;
+    if (n >= 36) tier = 7;
+    else if (n >= 26) tier = 6;
+    else if (n >= 18) tier = 5;
+    else if (n >= 11) tier = 4;
+    else if (n >= 6) tier = 3;
+    else if (n >= 2) tier = 2;
+    return RANK_TITLES[tier - 1] || RANK_TITLES[0];
+  }
+
+  function wireBrandFallback(scopeEl) {
+    if (!scopeEl) return;
+    var marks = scopeEl.querySelectorAll('[data-brand-mark]');
+    for (var i = 0; i < marks.length; i++) {
+      (function (mark) {
+        var img = mark.querySelector('img');
+        if (!img) return;
+        function applyFallback() {
+          if (!mark.isConnected) return;
+          mark.innerHTML = BRAND_FALLBACK_SVG;
+        }
+        img.addEventListener('error', applyFallback, { once: true });
+        if (img.complete && img.naturalWidth === 0) {
+          applyFallback();
+        }
+      })(marks[i]);
+    }
+  }
+
+  function resolveQueueDotColor(item) {
+    if (item && item.modelKey) {
+      try {
+        if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getModelByKey === 'function') {
+          var m = root.SQX_NATIVE_DATA.getModelByKey(item.modelKey);
+          if (m && m.key === item.modelKey && m.companyHex) return m.companyHex;
+        }
+      } catch (_) {}
+    }
+    var meta = KIND_META[item && item.kind];
+    return (meta && meta.color) || '#0071e3';
+  }
+
+  function copyTextSafe(text) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () {
+        return legacyCopyText(text);
+      });
+    }
+    return Promise.resolve(legacyCopyText(text));
+  }
+
+  function legacyCopyText(text) {
     try {
-      if (root.SQX_AVATAR_RING && typeof root.SQX_AVATAR_RING.renderTierInline === 'function') {
-        return root.SQX_AVATAR_RING.renderTierInline(tier);
-      }
-    } catch (_) {}
-    const names = [
-      '一弦 · 启蒙学徒',
-      '二弦 · 模型观察者',
-      '三弦 · 架构解构师',
-      '四弦 · 算子手撕者',
-      '五弦 · 系统调优师',
-      '六弦 · 推理架构师',
-      '七弦 · 首席研判者',
-    ];
-    return '<span class="sqx-m-tier-fallback">' + esc(names[Math.max(0, Math.min(6, tier - 1))]) + '</span>';
-  }
-
-  function renderTabIcon(key) {
-    if (key === 'today') {
-      return (
-        '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<rect x="5" y="4" width="14" height="16" rx="3"/>' +
-          '<path d="M9 9h6"/><path d="M9 13h4"/>' +
-        '</svg>'
-      );
+      if (typeof document === 'undefined' || !document.body) return false;
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (_) {
+      return false;
     }
-    if (key === 'atlas') {
-      return (
-        '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<path d="M12 3 3.5 7.5 12 12l8.5-4.5L12 3Z"/>' +
-          '<path d="M3.5 12.2 12 16.7l8.5-4.5"/>' +
-          '<path d="M3.5 16.8 12 21.3l8.5-4.5"/>' +
-        '</svg>'
-      );
-    }
-    if (key === 'lab') {
-      return (
-        '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<line x1="4" y1="7" x2="20" y2="7"/>' +
-          '<circle cx="9" cy="7" r="2.2" fill="currentColor" stroke="none"/>' +
-          '<line x1="4" y1="12" x2="20" y2="12"/>' +
-          '<circle cx="15" cy="12" r="2.2" fill="currentColor" stroke="none"/>' +
-          '<line x1="4" y1="17" x2="20" y2="17"/>' +
-          '<circle cx="11" cy="17" r="2.2" fill="currentColor" stroke="none"/>' +
-        '</svg>'
-      );
-    }
-    return (
-      '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        '<circle cx="12" cy="8.5" r="3.5"/>' +
-        '<path d="M5.5 19.5c1.1-3.2 3.6-4.8 6.5-4.8s5.4 1.6 6.5 4.8"/>' +
-      '</svg>'
-    );
-  }
-
-  /* 极简三粗七细丝弦微标（不写汉字「三」「七」） */
-  function renderBrandMarkSvg() {
-    return (
-      '<svg class="sqx-m-brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' +
-        '<circle cx="12" cy="12" r="10.6" fill="#111216"/>' +
-        '<line x1="5.2" y1="7.2" x2="18.8" y2="7.2" stroke="#f5f5f7" stroke-width="1.45" stroke-linecap="round"/>' +
-        '<line x1="4.4" y1="10.2" x2="19.6" y2="10.2" stroke="#f5f5f7" stroke-width="1.45" stroke-linecap="round"/>' +
-        '<line x1="5.2" y1="13.2" x2="18.8" y2="13.2" stroke="#f5f5f7" stroke-width="1.45" stroke-linecap="round"/>' +
-        '<line x1="6.4" y1="15.3" x2="17.6" y2="15.3" stroke="rgba(245,245,247,0.52)" stroke-width="0.65"/>' +
-        '<line x1="7.2" y1="16.8" x2="16.8" y2="16.8" stroke="rgba(245,245,247,0.46)" stroke-width="0.6"/>' +
-        '<line x1="8.3" y1="18.2" x2="15.7" y2="18.2" stroke="rgba(245,245,247,0.40)" stroke-width="0.55"/>' +
-      '</svg>'
-    );
   }
 
   function safeDestroyHandle(handle) {
@@ -256,62 +422,191 @@
     } catch (_) {}
   }
 
+  /* SF 风格细描边底栏图标（今日日出、速查层叠、榜单柱台、我的轮廓） */
+  function renderTabIcon(key) {
+    if (key === 'today') {
+      return (
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M12 4.5v2.2"/>' +
+          '<path d="M6.4 7.4l1.5 1.5"/>' +
+          '<path d="M17.6 7.4l-1.5 1.5"/>' +
+          '<path d="M7.5 15a4.5 4.5 0 0 1 9 0"/>' +
+          '<path d="M3.5 15h17"/>' +
+          '<path d="M6.5 18.5h11"/>' +
+        '</svg>'
+      );
+    }
+    if (key === 'atlas') {
+      return (
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M12 3.2 4.2 7.4 12 11.6l7.8-4.2L12 3.2Z"/>' +
+          '<path d="M4.2 12.1 12 16.3l7.8-4.2"/>' +
+          '<path d="M4.2 16.6 12 20.8l7.8-4.2"/>' +
+        '</svg>'
+      );
+    }
+    if (key === 'lab') {
+      return (
+        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<rect x="4" y="11.5" width="4" height="8" rx="1.2"/>' +
+          '<rect x="10" y="5" width="4" height="14.5" rx="1.2"/>' +
+          '<rect x="16" y="8.5" width="4" height="11" rx="1.2"/>' +
+        '</svg>'
+      );
+    }
+    return (
+      '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<circle cx="12" cy="8.2" r="3.6"/>' +
+        '<path d="M5.2 19.6c1.2-3.3 3.7-4.9 6.8-4.9s5.6 1.6 6.8 4.9"/>' +
+      '</svg>'
+    );
+  }
+
+  /* 面向 154 模型与 312 榜单的轻量快速模糊匹配（忽略连字符与空格差异） */
+  function normalizeSearchText(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function scoreSpotlight(qNorm, tokens, primaryRaw, secondaryRaw) {
+    var primary = normalizeSearchText(primaryRaw);
+    var secondary = normalizeSearchText(secondaryRaw);
+    var combined = primary + ' ' + secondary;
+    for (var i = 0; i < tokens.length; i++) {
+      if (combined.indexOf(tokens[i]) === -1) return 0;
+    }
+    var score = 10;
+    if (primary === qNorm) score += 120;
+    else if (primary.indexOf(qNorm) === 0) score += 80;
+    else if (primary.indexOf(qNorm) !== -1) score += 50;
+    else if (secondary.indexOf(qNorm) !== -1) score += 24;
+    for (var j = 0; j < tokens.length; j++) {
+      if (primary.indexOf(tokens[j]) !== -1) score += 12;
+    }
+    return score;
+  }
+
+  function searchModelsAndBenchmarks(query) {
+    var qNorm = normalizeSearchText(query);
+    if (!qNorm) return [];
+    var tokens = qNorm.split(' ').filter(Boolean);
+    if (tokens.length === 0) return [];
+
+    var models = getAllModelsSafe();
+    var benchmarks = getAllBenchmarksSafe();
+    var scored = [];
+
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i];
+      var secM = [
+        m.key, m.company, m.attention, m.decoder, m.decoderZh,
+        m.layerMix, Array.isArray(m.concepts) ? m.concepts.join(' ') : '', m.summary,
+      ].join(' ');
+      var sM = scoreSpotlight(qNorm, tokens, m.name + ' ' + m.key, secM);
+      if (sM > 0) {
+        scored.push({
+          score: sM + (m.isProprietary ? 0 : 6),
+          item: {
+            type: 'model',
+            id: m.key,
+            title: m.name,
+            subtitle: [m.company, m.decoderZh, m.attention || m.layerMix].filter(Boolean).join(' · '),
+            meta: m.total && m.total !== '未公开' ? m.total : (m.isProprietary ? '闭源' : ''),
+            hex: m.companyHex || '#0071e3',
+          },
+        });
+      }
+    }
+
+    for (var j = 0; j < benchmarks.length; j++) {
+      var bm = benchmarks[j];
+      var secB = [bm.org, bm.date, bm.openWeight ? 'open weight 开源' : '闭源'].join(' ');
+      var sB = scoreSpotlight(qNorm, tokens, bm.name + ' ' + bm.key, secB);
+      if (sB > 0) {
+        var scoreMeta = bm.eci != null
+          ? 'ECI ' + bm.eci.toFixed(1)
+          : (bm.gpqa != null ? 'GPQA ' + bm.gpqa.toFixed(1) + '%' : '');
+        scored.push({
+          score: sB,
+          item: {
+            type: 'benchmark',
+            id: bm.key,
+            title: bm.name,
+            subtitle: [bm.org, bm.date, bm.openWeight ? '开源权重' : '闭源'].filter(Boolean).join(' · '),
+            meta: scoreMeta,
+            hex: bm.orgHex || '#d4881a',
+          },
+        });
+      }
+    }
+
+    scored.sort(function (a, b) { return b.score - a.score; });
+
+    var out = [];
+    var seen = Object.create(null);
+    for (var k = 0; k < scored.length && out.length < 18; k++) {
+      var entry = scored[k].item;
+      var dedupe = entry.type + '::' + entry.id;
+      if (seen[dedupe]) continue;
+      seen[dedupe] = true;
+      out.push(entry);
+    }
+    return out;
+  }
+
+  /* ==================== 3. 移动主壳挂载 ==================== */
   function mount(containerEl) {
     if (!containerEl) return null;
     if (typeof containerEl._sqxMobileDestroy === 'function') {
       try { containerEl._sqxMobileDestroy(); } catch (_) {}
     }
 
-    const state = {
+    var state = {
       activeTab: 'today',
       mountedTabs: Object.create(null),
       handles: Object.create(null),
-      themeSlider: null,
-      lastLabModelKey: null,
-      reviewDrawerOpen: true,
-      resetArmed: false,
-      resetArmTimer: null,
       toastTimer: null,
+      meRefreshRaf: null,
       searchOpen: false,
     };
 
     containerEl.innerHTML =
       '<div class="sqx-m-shell">' +
-        /* 52px 紧凑原生顶栏 */
+        /* 52px 通透 Apple iOS 顶栏 */
         '<header class="sqx-m-header">' +
           '<div class="sqx-m-header-l">' +
-            renderBrandMarkSvg() +
-            '<h1 class="sqx-m-header-title">今日三弦</h1>' +
+            '<span class="sqx-m-brand-mark" data-brand-mark>' +
+              '<img src="../icons/128x128.png" alt="三七弦" width="26" height="26" />' +
+            '</span>' +
+            '<h1 class="sqx-m-header-title">今日</h1>' +
           '</div>' +
           '<div class="sqx-m-header-r">' +
-            '<button type="button" class="sqx-m-streak-pill font-num" data-header-action="me" aria-label="连续学习天数">' +
-              '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<button type="button" class="sqx-m-streak-btn font-num" data-header-action="me" aria-label="连续学习天数">' +
+              '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
                 '<path d="M8.5 2.2c.2 1.8-.9 3-1.9 4-.8.8-1.6 1.9-1.6 3.5a3.5 3.5 0 0 0 7 0c0-2.1-1.3-3.7-2.6-4.9-.2 1-.9 1.6-1.5 1.8"/>' +
-                '<circle cx="8.5" cy="10.2" r="1.15" fill="currentColor" stroke="none"/>' +
               '</svg>' +
               '<span data-streak-val>1 天</span>' +
             '</button>' +
-            '<button type="button" class="sqx-m-search-btn" data-header-action="search" aria-label="全局快搜">' +
-              '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<circle cx="9" cy="9" r="5.6"/><path d="m13.3 13.3 3.7 3.7"/>' +
+            '<button type="button" class="sqx-m-search-btn" data-header-action="search" aria-label="快速搜索">' +
+              '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<circle cx="9" cy="9" r="5.6"/>' +
+                '<path d="m13.3 13.3 3.7 3.7"/>' +
               '</svg>' +
             '</button>' +
           '</div>' +
         '</header>' +
 
-        /* 四栏主舞台（支持弹簧方向过渡与各自独立滚动） */
+        /* 四栏主舞台 */
         '<main class="sqx-m-stage">' +
-          '<section class="sqx-m-pane is-active is-deck-pane" data-pane="today" aria-label="今日三弦"></section>' +
-          '<section class="sqx-m-pane is-atlas-pane" data-pane="atlas" aria-label="架构解剖"></section>' +
-          '<section class="sqx-m-pane" data-pane="lab" aria-label="触控实验"></section>' +
+          '<section class="sqx-m-pane is-active" data-pane="today" aria-label="今日"></section>' +
+          '<section class="sqx-m-pane" data-pane="atlas" aria-label="口袋速查"></section>' +
+          '<section class="sqx-m-pane" data-pane="lab" aria-label="前沿榜单"></section>' +
           '<section class="sqx-m-pane" data-pane="me" aria-label="我的"></section>' +
         '</main>' +
 
-        /* 原生四栏底部导航 */
+        /* 56px 纯净 iOS 底部四栏导航（无背景胶囊框） */
         '<nav class="sqx-m-tabbar" role="tablist" aria-label="主导航">' +
-          '<div class="sqx-m-tab-indicator" aria-hidden="true"></div>' +
           TABS.map(function (tab) {
-            const isOn = tab.key === state.activeTab;
+            var isOn = tab.key === state.activeTab;
             return (
               '<button type="button" class="sqx-m-tab' + (isOn ? ' is-active' : '') + '" ' +
               'role="tab" aria-selected="' + (isOn ? 'true' : 'false') + '" data-tab="' + tab.key + '">' +
@@ -325,16 +620,17 @@
           }).join('') +
         '</nav>' +
 
-        /* 下滑式 Spotlight 快搜抽屉 */
+        /* 顶部半透明 Spotlight 快搜浮层 */
         '<div class="sqx-m-spotlight" aria-hidden="true">' +
           '<div class="sqx-m-spotlight-backdrop" data-spotlight-close></div>' +
-          '<div class="sqx-m-spotlight-sheet" role="dialog" aria-modal="true" aria-label="全站快搜">' +
+          '<div class="sqx-m-spotlight-sheet" role="dialog" aria-modal="true" aria-label="口袋快搜">' +
             '<div class="sqx-m-spotlight-bar">' +
               '<div class="sqx-m-spotlight-input-wrap">' +
-                '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                  '<circle cx="9" cy="9" r="5.6"/><path d="m13.3 13.3 3.7 3.7"/>' +
+                '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                  '<circle cx="9" cy="9" r="5.6"/>' +
+                  '<path d="m13.3 13.3 3.7 3.7"/>' +
                 '</svg>' +
-                '<input type="search" class="sqx-m-spotlight-input sqx-m-spot-input" placeholder="搜 154 模型、44 面经、18 算子…" autocomplete="off" spellcheck="false" />' +
+                '<input type="search" class="sqx-m-spotlight-input sqx-m-spot-input" placeholder="搜 154 模型、312 榜单或架构词…" autocomplete="off" spellcheck="false" />' +
                 '<button type="button" class="sqx-m-spotlight-clear" aria-label="清空搜索" hidden>' +
                   '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
                     '<path d="m3 3 6 6M9 3 3 9"/>' +
@@ -347,28 +643,29 @@
           '</div>' +
         '</div>' +
 
-        /* 极简微提示气泡 */
+        /* 微提示气泡 */
         '<div class="sqx-m-toast" role="status" aria-live="polite"></div>' +
       '</div>';
 
-    const shellEl = containerEl.querySelector('.sqx-m-shell');
-    const titleEl = shellEl.querySelector('.sqx-m-header-title');
-    const streakValEl = shellEl.querySelector('[data-streak-val]');
-    const meDotEl = shellEl.querySelector('[data-me-dot]');
-    const tabbarEl = shellEl.querySelector('.sqx-m-tabbar');
-    const tabIndicatorEl = shellEl.querySelector('.sqx-m-tab-indicator');
-    const tabBtns = Array.prototype.slice.call(shellEl.querySelectorAll('.sqx-m-tab'));
-    const panes = {
+    var shellEl = containerEl.querySelector('.sqx-m-shell');
+    var titleEl = shellEl.querySelector('.sqx-m-header-title');
+    var streakValEl = shellEl.querySelector('[data-streak-val]');
+    var meDotEl = shellEl.querySelector('[data-me-dot]');
+    var tabbarEl = shellEl.querySelector('.sqx-m-tabbar');
+    var tabBtns = Array.prototype.slice.call(shellEl.querySelectorAll('.sqx-m-tab'));
+    var panes = {
       today: shellEl.querySelector('[data-pane="today"]'),
       atlas: shellEl.querySelector('[data-pane="atlas"]'),
       lab: shellEl.querySelector('[data-pane="lab"]'),
       me: shellEl.querySelector('[data-pane="me"]'),
     };
-    const spotlightEl = shellEl.querySelector('.sqx-m-spotlight');
-    const spotlightInput = shellEl.querySelector('.sqx-m-spotlight-input');
-    const spotlightClear = shellEl.querySelector('.sqx-m-spotlight-clear');
-    const spotlightBody = shellEl.querySelector('.sqx-m-spotlight-body');
-    const toastEl = shellEl.querySelector('.sqx-m-toast');
+    var spotlightEl = shellEl.querySelector('.sqx-m-spotlight');
+    var spotlightInput = shellEl.querySelector('.sqx-m-spotlight-input');
+    var spotlightClear = shellEl.querySelector('.sqx-m-spotlight-clear');
+    var spotlightBody = shellEl.querySelector('.sqx-m-spotlight-body');
+    var toastEl = shellEl.querySelector('.sqx-m-toast');
+
+    wireBrandFallback(shellEl);
 
     function showToast(msg) {
       if (!toastEl || !msg) return;
@@ -380,54 +677,77 @@
       }, 1900);
     }
 
-    /* 接入 SQX_SPRING.attachSlidingIndicator（纯 GPU translate3d 临界阻尼弹簧滑移，带 CSS 降级） */
-    let tabSlider = null;
-    if (root.SQX_SPRING && typeof root.SQX_SPRING.attachSlidingIndicator === 'function') {
-      try {
-        tabSlider = root.SQX_SPRING.attachSlidingIndicator(tabbarEl, '.sqx-m-tab', 'sqx-m-tab-indicator');
-      } catch (_) {
-        tabSlider = null;
-      }
-    }
-    if (!tabSlider && tabIndicatorEl) {
-      tabIndicatorEl.classList.add('is-css-fallback');
-    }
-
-    function positionTabIndicator(instant) {
-      if (tabSlider && typeof tabSlider.update === 'function') {
-        tabSlider.update(Boolean(instant));
-        return;
-      }
-      const idx = Math.max(0, TABS.findIndex(function (t) { return t.key === state.activeTab; }));
-      if (!tabIndicatorEl) return;
-      if (instant) tabIndicatorEl.classList.add('is-instant');
-      tabIndicatorEl.style.transform = 'translate3d(' + (idx * 100) + '%, 0, 0)';
-      if (instant) {
-        requestAnimationFrame(function () { tabIndicatorEl.classList.remove('is-instant'); });
-      }
-    }
-
     function syncHeaderAndBadges() {
-      const p = getProgressSafe();
+      var p = getProgressSafe();
+      var qCount = deskQueueApi.list().length;
       if (streakValEl) streakValEl.textContent = (p.streakDays || 1) + ' 天';
-      if (meDotEl) meDotEl.hidden = p.reviewIds.length === 0;
+      if (meDotEl) meDotEl.hidden = qCount === 0;
+    }
+
+    function scheduleMeRefresh() {
+      syncHeaderAndBadges();
+      if (!state.mountedTabs.me || state.activeTab !== 'me') return;
+      if (state.meRefreshRaf) return;
+      state.meRefreshRaf = requestAnimationFrame(function () {
+        state.meRefreshRaf = null;
+        if (state.activeTab === 'me') renderMePane();
+      });
+    }
+
+    function handleProgressChange() {
+      scheduleMeRefresh();
+    }
+
+    function handleDeskQueueChange() {
+      scheduleMeRefresh();
+    }
+
+    function openModel(modelKey) {
+      switchTab('atlas');
+      if (!modelKey) return;
+      var handle = state.handles.atlas;
+      if (handle) {
+        try {
+          if (typeof handle.openModel === 'function') {
+            handle.openModel(modelKey);
+          } else if (typeof handle.selectModel === 'function') {
+            handle.selectModel(modelKey);
+          }
+        } catch (_) {}
+      }
+    }
+
+    function openRadar(opts) {
+      switchTab('lab');
+      if (!opts) return;
+      var handle = state.handles.lab;
+      if (handle) {
+        try {
+          if (opts.key && typeof handle.focusBenchmark === 'function') {
+            handle.focusBenchmark(opts.key);
+          } else if (opts.key && typeof handle.selectBenchmark === 'function') {
+            handle.selectBenchmark(opts.key);
+          } else if (opts.key && typeof handle.openModel === 'function') {
+            handle.openModel(opts.key);
+          } else if (opts.query && typeof handle.setQuery === 'function') {
+            handle.setQuery(opts.query);
+          } else if (opts.query && typeof handle.search === 'function') {
+            handle.search(opts.query);
+          }
+        } catch (_) {}
+      }
     }
 
     function renderFallbackPane(paneEl, name, desc, retryFn) {
       paneEl.innerHTML =
         '<div class="sqx-m-fallback">' +
           '<div class="sqx-m-fallback-card">' +
-            '<div class="sqx-m-fallback-icon" aria-hidden="true">' +
-              '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-                '<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>' +
-              '</svg>' +
-            '</div>' +
-            '<h3>' + esc(name) + '模块加载中</h3>' +
+            '<h3>' + esc(name) + '加载中</h3>' +
             '<p>' + esc(desc) + '</p>' +
-            '<button type="button" class="sqx-m-btn-secondary" data-retry-mount>重新检测挂载</button>' +
+            '<button type="button" class="sqx-m-btn-retry" data-retry-mount>重新检测</button>' +
           '</div>' +
         '</div>';
-      const btn = paneEl.querySelector('[data-retry-mount]');
+      var btn = paneEl.querySelector('[data-retry-mount]');
       if (btn && typeof retryFn === 'function') {
         btn.addEventListener('click', function () {
           haptic('tick');
@@ -439,15 +759,17 @@
     function mountTodayPane() {
       if (state.mountedTabs.today) return;
       if (root.SQX_MOBILE_DECK && typeof root.SQX_MOBILE_DECK.mount === 'function') {
+        panes.today.innerHTML = '';
         state.handles.today = root.SQX_MOBILE_DECK.mount(panes.today, {
-          onProgressChange: function () {
-            syncHeaderAndBadges();
-            if (state.mountedTabs.me) renderMePane();
-          },
+          onProgressChange: handleProgressChange,
+          onOpenModel: openModel,
+          onOpenPocket: function () { switchTab('atlas'); },
+          onOpenRadar: openRadar,
+          onDeskQueueChange: handleDeskQueueChange,
         });
         state.mountedTabs.today = true;
       } else {
-        renderFallbackPane(panes.today, '每日三弦卡', '请确认 swipe-deck.js 已按契约顺序加载。', mountTodayPane);
+        renderFallbackPane(panes.today, '今日伴侣', '等待 swipe-deck.js 就绪后呈现今日直觉微练与前沿速递。', mountTodayPane);
       }
     }
 
@@ -456,364 +778,266 @@
       if (root.SQX_MOBILE_ATLAS && typeof root.SQX_MOBILE_ATLAS.mount === 'function') {
         panes.atlas.innerHTML = '';
         state.handles.atlas = root.SQX_MOBILE_ATLAS.mount(panes.atlas, {
-          onOpenLab: function (modelKey) {
-            haptic('pluck');
-            switchTab('lab', { modelKey: modelKey });
-          },
+          onDeskQueueChange: handleDeskQueueChange,
         });
         state.mountedTabs.atlas = true;
       } else {
-        renderFallbackPane(panes.atlas, '架构解剖展廊', '等待 gesture-atlas.js 模块就绪后自动呈现 154 台开源架构卡片。', mountAtlasPane);
+        renderFallbackPane(panes.atlas, '口袋速查', '等待 gesture-atlas.js 就绪后呈现 154 款开源与前沿模型口袋速查。', mountAtlasPane);
       }
     }
 
-    function mountLabPane(modelKey) {
-      const targetModel = modelKey || state.lastLabModelKey || undefined;
-      if (state.mountedTabs.lab && modelKey && state.handles.lab && typeof state.handles.lab.setModel === 'function') {
-        state.lastLabModelKey = modelKey;
-        try { state.handles.lab.setModel(modelKey); } catch (_) {}
-        return;
-      }
-      const shouldRemount = !state.mountedTabs.lab || (modelKey && modelKey !== state.lastLabModelKey);
-      if (!shouldRemount) return;
-
+    function mountLabPane() {
+      if (state.mountedTabs.lab) return;
       if (root.SQX_MOBILE_LAB && typeof root.SQX_MOBILE_LAB.mount === 'function') {
-        if (state.handles.lab) {
-          safeDestroyHandle(state.handles.lab);
-          state.handles.lab = null;
-        }
         panes.lab.innerHTML = '';
-        state.lastLabModelKey = targetModel || null;
         state.handles.lab = root.SQX_MOBILE_LAB.mount(panes.lab, {
-          initialModelKey: targetModel,
+          onOpenModel: openModel,
+          onDeskQueueChange: handleDeskQueueChange,
         });
         state.mountedTabs.lab = true;
       } else {
-        renderFallbackPane(panes.lab, '触控显存实验台', '等待 tactile-lab.js 模块就绪后可拖拽尺规实时演算显存占用。', function () {
-          mountLabPane(targetModel);
-        });
+        renderFallbackPane(panes.lab, '前沿榜单', '等待 tactile-lab.js 就绪后呈现 312 模型前沿能力榜与对比。', mountLabPane);
       }
     }
 
-    function getReviewCardsResolved(reviewIds) {
-      if (!Array.isArray(reviewIds) || reviewIds.length === 0) return [];
-      let all = [];
-      try {
-        if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getDeckCards === 'function') {
-          all = root.SQX_NATIVE_DATA.getDeckCards('all') || [];
-        }
-      } catch (_) {}
-      const byId = Object.create(null);
-      for (let i = 0; i < all.length; i++) byId[all[i].id] = all[i];
-      const out = [];
-      for (let j = 0; j < reviewIds.length; j++) {
-        if (byId[reviewIds[j]]) out.push(byId[reviewIds[j]]);
-      }
-      return out;
-    }
-
-    function resetTodayProgress() {
-      const p = getProgressSafe();
-      const allIds = Array.from(new Set(p.masteredIds.concat(p.reviewIds)));
-      if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.markCard === 'function') {
-        for (let i = 0; i < allIds.length; i++) {
-          root.SQX_NATIVE_DATA.markCard(allIds[i], 'undo');
-        }
-      }
-      if (state.handles.today && typeof state.handles.today.resetSession === 'function') {
-        state.handles.today.resetSession();
-      }
-      state.resetArmed = false;
-      if (state.resetArmTimer) clearTimeout(state.resetArmTimer);
-      haptic('pluck');
-      syncHeaderAndBadges();
-      renderMePane();
-      showToast('已重置今日练习进度');
-    }
-
+    /* ==================== 4. Tab 4「我的」渲染与交互 ==================== */
     function syncThemeControlInMe(themeOverride) {
       if (!state.mountedTabs.me) return;
-      const curTheme = themeOverride || getThemeSafe();
-      const isDark = curTheme === 'dark';
-      const seg = panes.me.querySelector('.sqx-m-theme-seg');
-      if (seg) {
-        seg.querySelectorAll('.sqx-m-theme-opt').forEach(function (btn) {
-          const on = btn.getAttribute('data-theme-opt') === curTheme;
-          btn.classList.toggle('is-active', on);
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-        if (state.themeSlider && typeof state.themeSlider.update === 'function') {
-          state.themeSlider.update(false);
-        } else {
-          const pill = seg.querySelector('.sqx-m-theme-pill');
-          if (pill) {
-            pill.style.transform = 'translate3d(' + (isDark ? '100%' : '0%') + ', 0, 0)';
-          }
-        }
+      var curTheme = themeOverride || getThemeSafe();
+      var isDark = curTheme === 'dark';
+      var seg = panes.me.querySelector('.sqx-m-theme-seg');
+      if (!seg) return;
+      seg.querySelectorAll('.sqx-m-theme-opt').forEach(function (btn) {
+        var on = btn.getAttribute('data-theme-opt') === curTheme;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var pill = seg.querySelector('.sqx-m-theme-pill');
+      if (pill) pill.classList.toggle('is-dark', isDark);
+    }
+
+    function buildDeskQueueMarkdown(items) {
+      var lines = ['# 三七弦 · 待电脑端深挖清单', ''];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var parts = ['- [ ] ' + it.title];
+        if (it.meta) parts.push('— ' + it.meta);
+        if (it.modelKey) parts.push('(`' + it.modelKey + '`)');
+        lines.push(parts.join(' '));
       }
-      const avatarWrap = panes.me.querySelector('.sqx-m-avatar-wrap');
-      if (avatarWrap) {
-        const tier = calcTierFromProgress(getProgressSafe());
-        avatarWrap.innerHTML = renderAvatarSafe(tier, curTheme);
-      }
+      return lines.join('\n');
     }
 
     function renderMePane() {
-      if (state.themeSlider) {
-        safeDestroyHandle(state.themeSlider);
-        state.themeSlider = null;
-      }
       state.mountedTabs.me = true;
-      const progress = getProgressSafe();
-      const tier = calcTierFromProgress(progress);
-      const soundOn = getSoundEnabledSafe();
-      const curTheme = getThemeSafe();
-      const isDark = curTheme === 'dark';
-      const counts = getOfflineCounts();
-      const reviewCards = getReviewCardsResolved(progress.reviewIds);
+      var progress = getProgressSafe();
+      var queueItems = deskQueueApi.list();
+      var rankTitle = calcRankTitle(progress.masteredIds.length);
+      var soundOn = getSoundEnabledSafe();
+      var curTheme = getThemeSafe();
+      var isDark = curTheme === 'dark';
+      var counts = getOfflineCounts();
 
-      const focusRatio = Math.min(1, progress.todayDone / DAILY_GOAL);
-      const focusR = 21;
-      const focusCirc = 2 * Math.PI * focusR;
-      const focusOffset = focusCirc * (1 - focusRatio);
-
-      const reviewRowsHtml = reviewCards.length > 0
-        ? reviewCards.map(function (c) {
-            const hex = c.companyHex || '#0071e3';
-            return (
-              '<button type="button" class="sqx-m-review-row" data-jump-card="' + esc(c.id) + '">' +
-                '<span class="sqx-m-review-bar" style="background:' + esc(hex) + '"></span>' +
-                '<span class="sqx-m-review-main">' +
-                  '<span class="sqx-m-review-title">' + esc(c.title) + '</span>' +
-                  '<span class="sqx-m-review-meta">' + esc(c.badge || '待巩固') + ' · ' + esc(c.sourceLabel || '三七弦知识库') + '</span>' +
-                '</span>' +
-                '<span class="sqx-m-review-go" aria-hidden="true">' +
-                  '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
-                    '<path d="m6 3.5 4.5 4.5L6 12.5"/>' +
-                  '</svg>' +
-                '</span>' +
-              '</button>'
-            );
-          }).join('')
-        : '<div class="sqx-m-review-empty">暂无待复盘卡片 · 在「今日」左滑任意卡片即可收入此处</div>';
+      var queueBodyHtml = queueItems.length > 0
+        ? '<div class="sqx-m-queue-list">' +
+            queueItems.map(function (item) {
+              var dotColor = resolveQueueDotColor(item);
+              var kindFallback = (KIND_META[item.kind] && KIND_META[item.kind].label) || '待深挖';
+              var metaLine = item.meta || kindFallback;
+              var hasModel = Boolean(item.modelKey);
+              return (
+                '<div class="sqx-m-queue-row" data-queue-id="' + esc(item.id) + '">' +
+                  '<button type="button" class="sqx-m-queue-tap' + (hasModel ? ' is-linkable' : '') + '"' +
+                    (hasModel ? ' data-open-model="' + esc(item.modelKey) + '"' : ' tabindex="-1"') + '>' +
+                    '<span class="sqx-m-queue-dot" style="background:' + esc(dotColor) + '" aria-hidden="true"></span>' +
+                    '<span class="sqx-m-queue-copy">' +
+                      '<span class="sqx-m-queue-title">' + esc(item.title) + '</span>' +
+                      '<span class="sqx-m-queue-meta">' + esc(metaLine) + '</span>' +
+                    '</span>' +
+                  '</button>' +
+                  '<button type="button" class="sqx-m-queue-del" data-remove-queue="' + esc(item.id) + '" aria-label="移出深挖清单">' +
+                    '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">' +
+                      '<path d="m3.5 3.5 7 7M10.5 3.5l-7 7"/>' +
+                    '</svg>' +
+                  '</button>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>'
+        : '<p class="sqx-m-queue-empty">在「今日」或「速查」中轻触收藏，回到桌面客户端继续精研架构与手撕算子。</p>';
 
       panes.me.innerHTML =
         '<div class="sqx-m-me">' +
-          /* 身份与每日专注圆环卡 */
-          '<section class="sqx-m-me-hero">' +
-            '<div class="sqx-m-me-top">' +
-              '<div class="sqx-m-avatar-wrap">' + renderAvatarSafe(tier, curTheme) + '</div>' +
-              '<div class="sqx-m-me-ident">' +
-                '<div class="sqx-m-me-name">三七弦学习者</div>' +
-                '<div class="sqx-m-me-tier">' + renderTierLabelSafe(tier) + '</div>' +
-                '<div class="sqx-m-me-sub">离线深研模式 · 本地实时同步</div>' +
-              '</div>' +
-              '<div class="sqx-m-focus-ring-wrap" title="今日专注圆环">' +
-                '<svg class="sqx-m-focus-ring" viewBox="0 0 54 54" width="54" height="54" aria-hidden="true">' +
-                  '<circle class="sqx-m-focus-track" cx="27" cy="27" r="' + focusR + '"/>' +
-                  '<circle class="sqx-m-focus-fill' + (focusRatio >= 1 ? ' is-full' : '') + '" cx="27" cy="27" r="' + focusR + '" ' +
-                    'stroke-dasharray="' + focusCirc.toFixed(2) + '" ' +
-                    'stroke-dashoffset="' + focusOffset.toFixed(2) + '"/>' +
-                '</svg>' +
-                '<span class="sqx-m-focus-val font-num">' + progress.todayDone + '/' + DAILY_GOAL + '</span>' +
-              '</div>' +
-            '</div>' +
-            '<div class="sqx-m-me-metrics font-num">' +
-              '<div class="sqx-m-me-metric">' +
-                '<strong class="is-green">' + progress.masteredIds.length + '</strong>' +
-                '<span>已吃透</span>' +
-              '</div>' +
-              '<div class="sqx-m-me-metric">' +
-                '<strong class="is-amber">' + progress.reviewIds.length + '</strong>' +
-                '<span>待复盘</span>' +
-              '</div>' +
-              '<div class="sqx-m-me-metric">' +
-                '<strong>' + (progress.streakDays || 1) + '</strong>' +
-                '<span>连续天数</span>' +
-              '</div>' +
-            '</div>' +
-          '</section>' +
-
-          /* 交互式待复盘清单抽屉 */
-          '<section class="sqx-m-card-group">' +
-            '<button type="button" class="sqx-m-drawer-head" data-me-action="toggle-review-drawer" aria-expanded="' + (state.reviewDrawerOpen ? 'true' : 'false') + '">' +
-              '<span class="sqx-m-drawer-title">' +
-                '<span>待复盘清单</span>' +
-                '<span class="sqx-m-count-badge font-num' + (reviewCards.length > 0 ? ' has-items' : '') + '">' + reviewCards.length + '</span>' +
+          /* 身份段位与三列紧凑计数 */
+          '<section class="sqx-m-ident-card" aria-label="学习段位与统计">' +
+            '<div class="sqx-m-ident-top">' +
+              '<span class="sqx-m-ident-logo" data-brand-mark>' +
+                '<img src="../icons/128x128.png" alt="三七弦" width="44" height="44" />' +
               '</span>' +
-              '<svg class="sqx-m-chevron' + (state.reviewDrawerOpen ? ' is-open' : '') + '" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<path d="m4 6 4 4 4-4"/>' +
-              '</svg>' +
-            '</button>' +
-            '<div class="sqx-m-drawer-body' + (state.reviewDrawerOpen ? ' is-open' : '') + '">' +
-              '<div class="sqx-m-review-list">' + reviewRowsHtml + '</div>' +
+              '<div class="sqx-m-ident-copy">' +
+                '<div class="sqx-m-ident-rank">' + esc(rankTitle) + '</div>' +
+                '<div class="sqx-m-ident-sub">三七弦移动伴侣</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="sqx-m-ident-stats font-num">' +
+              '<div class="sqx-m-ident-stat">' +
+                '<strong class="sqx-m-ident-val">' + (progress.streakDays || 1) + '<small>天</small></strong>' +
+                '<span class="sqx-m-ident-lbl">连续</span>' +
+              '</div>' +
+              '<div class="sqx-m-ident-stat">' +
+                '<strong class="sqx-m-ident-val">' + progress.masteredIds.length + '</strong>' +
+                '<span class="sqx-m-ident-lbl">已过直觉</span>' +
+              '</div>' +
+              '<div class="sqx-m-ident-stat">' +
+                '<strong class="sqx-m-ident-val' + (queueItems.length > 0 ? ' is-accent' : '') + '">' + queueItems.length + '</strong>' +
+                '<span class="sqx-m-ident-lbl">待深挖</span>' +
+              '</div>' +
             '</div>' +
           '</section>' +
 
-          /* iOS 外观、触控偏好与控制组 */
-          '<section class="sqx-m-card-group">' +
-            '<div class="sqx-m-setting-row">' +
-              '<div class="sqx-m-setting-info">' +
-                '<div class="sqx-m-setting-title">外观模式</div>' +
-                '<div class="sqx-m-setting-desc">浅色光学纸面或黑曜石暗场，与双端无缝同步</div>' +
-              '</div>' +
-              '<div class="sqx-m-theme-seg" role="group" aria-label="外观模式切换">' +
-                '<div class="sqx-m-theme-pill" aria-hidden="true"></div>' +
-                '<button type="button" class="sqx-m-theme-opt' + (!isDark ? ' is-active' : '') + '" data-theme-opt="light" aria-pressed="' + (!isDark ? 'true' : 'false') + '">' +
-                  '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
-                    '<circle cx="8" cy="8" r="2.8"/><path d="M8 2v1.3M8 12.7V14M2 8h1.3M12.7 8H14M3.8 3.8l.9.9M11.3 11.3l.9.9M12.2 3.8l-.9.9M4.7 11.3l-.9.9"/>' +
-                  '</svg>' +
-                  '<span>浅色</span>' +
-                '</button>' +
-                '<button type="button" class="sqx-m-theme-opt' + (isDark ? ' is-active' : '') + '" data-theme-opt="dark" aria-pressed="' + (isDark ? 'true' : 'false') + '">' +
-                  '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                    '<path d="M12.6 9.8A4.8 4.8 0 0 1 6.2 3.4a5 5 0 1 0 6.4 6.4Z"/>' +
-                  '</svg>' +
-                  '<span>暗场</span>' +
-                '</button>' +
-              '</div>' +
+          /* 电脑端深挖接力清单 */
+          '<section class="sqx-m-section" aria-label="待电脑端深挖清单">' +
+            '<div class="sqx-m-sec-head">' +
+              '<span class="sqx-m-sec-title">' +
+                '<span>待电脑端深挖</span>' +
+                '<span class="sqx-m-sec-count font-num">' + queueItems.length + '</span>' +
+              '</span>' +
+              '<button type="button" class="sqx-m-sec-action" data-me-action="copy-queue"' + (queueItems.length === 0 ? ' disabled' : '') + '>复制清单</button>' +
             '</div>' +
-            '<div class="sqx-m-setting-row">' +
-              '<div class="sqx-m-setting-info">' +
-                '<div class="sqx-m-setting-title">触控丝弦微响</div>' +
-                '<div class="sqx-m-setting-desc">滑卡、翻面与刻度吸附时播放克制拨弦提示音</div>' +
-              '</div>' +
-              '<button type="button" class="sqx-m-switch' + (soundOn ? ' is-on' : '') + '" role="switch" aria-checked="' + (soundOn ? 'true' : 'false') + '" data-me-action="toggle-sound" aria-label="切换触控丝弦微响">' +
-                '<span class="sqx-m-switch-thumb"></span>' +
-              '</button>' +
+            '<div class="sqx-m-group">' + queueBodyHtml + '</div>' +
+          '</section>' +
+
+          /* iOS Inset Grouped 设置 */
+          '<section class="sqx-m-section" aria-label="偏好与离线数据">' +
+            '<div class="sqx-m-sec-head">' +
+              '<span class="sqx-m-sec-title"><span>偏好与离线数据</span></span>' +
             '</div>' +
-            '<div class="sqx-m-setting-row">' +
-              '<div class="sqx-m-setting-info">' +
-                '<div class="sqx-m-setting-title">重置今日练习进度</div>' +
-                '<div class="sqx-m-setting-desc">清空当前已吃透与待复盘记录，重新刷卡练习</div>' +
+            '<div class="sqx-m-group">' +
+              '<div class="sqx-m-setting-row">' +
+                '<div class="sqx-m-setting-info">' +
+                  '<div class="sqx-m-setting-title">外观</div>' +
+                '</div>' +
+                '<div class="sqx-m-theme-seg" role="group" aria-label="外观切换">' +
+                  '<div class="sqx-m-theme-pill' + (isDark ? ' is-dark' : '') + '" aria-hidden="true"></div>' +
+                  '<button type="button" class="sqx-m-theme-opt' + (!isDark ? ' is-active' : '') + '" data-theme-opt="light" aria-pressed="' + (!isDark ? 'true' : 'false') + '">浅色</button>' +
+                  '<button type="button" class="sqx-m-theme-opt' + (isDark ? ' is-active' : '') + '" data-theme-opt="dark" aria-pressed="' + (isDark ? 'true' : 'false') + '">深色</button>' +
+                '</div>' +
               '</div>' +
-              '<button type="button" class="sqx-m-reset-btn' + (state.resetArmed ? ' is-armed' : '') + '" data-me-action="reset-progress">' +
-                (state.resetArmed ? '确认重置' : '重置') +
-              '</button>' +
+              '<div class="sqx-m-setting-row">' +
+                '<div class="sqx-m-setting-info">' +
+                  '<div class="sqx-m-setting-title">轻触微响</div>' +
+                  '<div class="sqx-m-setting-desc">切换、收藏与滑卡时的克制丝弦反馈</div>' +
+                '</div>' +
+                '<button type="button" class="sqx-m-switch' + (soundOn ? ' is-on' : '') + '" role="switch" aria-checked="' + (soundOn ? 'true' : 'false') + '" data-me-action="toggle-sound" aria-label="切换轻触微响">' +
+                  '<span class="sqx-m-switch-thumb"></span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="sqx-m-offline-row">' +
+                '<span class="sqx-m-offline-dot" aria-hidden="true"></span>' +
+                '<span class="sqx-m-offline-text font-num">' + counts.models + ' 模型 · ' + counts.benchmarks + ' 榜单 · 本地离线可用</span>' +
+              '</div>' +
             '</div>' +
           '</section>' +
 
-          /* 离线数据包摘要 */
-          '<section class="sqx-m-bundle-card">' +
-            '<span class="sqx-m-bundle-dot" aria-hidden="true"></span>' +
-            '<span class="sqx-m-bundle-text font-num">本地离线数据 · ' + counts.models + ' 模型 · ' + counts.interviews + ' 面经 · ' + counts.operators + ' 算子</span>' +
-          '</section>' +
+          /* 三端协同静默提示 */
+          '<footer class="sqx-m-platform-foot">' +
+            '<div class="sqx-m-platform-line">手机速查微练 · 桌面架构算子 · 网页长文社区</div>' +
+            '<a class="sqx-m-platform-link" href="https://sanqixian.com" target="_blank" rel="noopener noreferrer">sanqixian.com ↗</a>' +
+          '</footer>' +
         '</div>';
 
-      // 接入外观分段弹簧滑移指示器
-      const themeSegEl = panes.me.querySelector('.sqx-m-theme-seg');
-      if (themeSegEl) {
-        if (root.SQX_SPRING && typeof root.SQX_SPRING.attachSlidingIndicator === 'function') {
-          try {
-            state.themeSlider = root.SQX_SPRING.attachSlidingIndicator(themeSegEl, '.sqx-m-theme-opt', 'sqx-m-theme-pill');
-          } catch (_) {
-            state.themeSlider = null;
-          }
-        }
-        if (!state.themeSlider) {
-          const pill = themeSegEl.querySelector('.sqx-m-theme-pill');
-          if (pill) {
-            pill.classList.add('is-css-fallback');
-            pill.style.transform = 'translate3d(' + (isDark ? '100%' : '0%') + ', 0, 0)';
-          }
-        }
-        themeSegEl.addEventListener('click', function (e) {
-          const btn = e.target.closest('.sqx-m-theme-opt');
+      wireBrandFallback(panes.me);
+
+      /* 绑定接力清单跳转、移出与复制 */
+      panes.me.querySelectorAll('[data-open-model]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-open-model');
+          if (!key) return;
+          haptic('tick');
+          openModel(key);
+        });
+      });
+
+      panes.me.querySelectorAll('[data-remove-queue]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-remove-queue');
+          if (!id) return;
+          haptic('tick');
+          deskQueueApi.remove(id);
+          showToast('已移出深挖清单');
+        });
+      });
+
+      var copyBtn = panes.me.querySelector('[data-me-action="copy-queue"]');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var latest = deskQueueApi.list();
+          if (latest.length === 0) return;
+          haptic('pluck');
+          var md = buildDeskQueueMarkdown(latest);
+          copyTextSafe(md).then(function (ok) {
+            showToast(ok ? ('已复制 ' + latest.length + ' 项深挖清单') : '复制失败，请检查剪贴板权限');
+          });
+        });
+      }
+
+      /* 绑定外观分段切换 */
+      var themeSeg = panes.me.querySelector('.sqx-m-theme-seg');
+      if (themeSeg) {
+        themeSeg.addEventListener('click', function (e) {
+          var btn = e.target.closest('.sqx-m-theme-opt');
           if (!btn) return;
-          const nextMode = btn.getAttribute('data-theme-opt') === 'dark' ? 'dark' : 'light';
+          var nextMode = btn.getAttribute('data-theme-opt') === 'dark' ? 'dark' : 'light';
           if (nextMode === getThemeSafe()) return;
           haptic('tick');
           setThemeSafe(nextMode);
           syncThemeControlInMe(nextMode);
-          showToast(nextMode === 'dark' ? '已切换至黑曜石暗场' : '已切换至浅色光学');
+          showToast(nextMode === 'dark' ? '已切换至深色外观' : '已切换至浅色外观');
         });
       }
 
-      // 绑定「我的」交互
-      const toggleDrawerBtn = panes.me.querySelector('[data-me-action="toggle-review-drawer"]');
-      if (toggleDrawerBtn) {
-        toggleDrawerBtn.addEventListener('click', function () {
-          haptic('tick');
-          state.reviewDrawerOpen = !state.reviewDrawerOpen;
-          const body = panes.me.querySelector('.sqx-m-drawer-body');
-          const chev = panes.me.querySelector('.sqx-m-chevron');
-          toggleDrawerBtn.setAttribute('aria-expanded', state.reviewDrawerOpen ? 'true' : 'false');
-          if (body) body.classList.toggle('is-open', state.reviewDrawerOpen);
-          if (chev) chev.classList.toggle('is-open', state.reviewDrawerOpen);
-        });
-      }
-
-      panes.me.querySelectorAll('[data-jump-card]').forEach(function (row) {
-        row.addEventListener('click', function () {
-          const cid = row.getAttribute('data-jump-card');
-          if (!cid) return;
-          haptic('pluck');
-          switchTab('today');
-          if (state.handles.today && typeof state.handles.today.focusCard === 'function') {
-            state.handles.today.focusCard(cid, { reviewMode: true });
-          }
-          showToast('已进入复盘专场');
-        });
-      });
-
-      const soundBtn = panes.me.querySelector('[data-me-action="toggle-sound"]');
+      /* 绑定轻触微响开关 */
+      var soundBtn = panes.me.querySelector('[data-me-action="toggle-sound"]');
       if (soundBtn) {
         soundBtn.addEventListener('click', function () {
-          const next = !getSoundEnabledSafe();
+          var next = !getSoundEnabledSafe();
           setSoundEnabledSafe(next);
           soundBtn.classList.toggle('is-on', next);
           soundBtn.setAttribute('aria-checked', next ? 'true' : 'false');
           if (next) haptic('pluck');
-          showToast(next ? '已开启触控丝弦微响' : '已静音');
-        });
-      }
-
-      const resetBtn = panes.me.querySelector('[data-me-action="reset-progress"]');
-      if (resetBtn) {
-        resetBtn.addEventListener('click', function () {
-          if (!state.resetArmed) {
-            state.resetArmed = true;
-            resetBtn.classList.add('is-armed');
-            resetBtn.textContent = '确认重置';
-            haptic('tick');
-            if (state.resetArmTimer) clearTimeout(state.resetArmTimer);
-            state.resetArmTimer = setTimeout(function () {
-              state.resetArmed = false;
-              if (resetBtn.isConnected) {
-                resetBtn.classList.remove('is-armed');
-                resetBtn.textContent = '重置';
-              }
-            }, 3500);
-          } else {
-            resetTodayProgress();
-          }
+          showToast(next ? '已开启轻触微响' : '已关闭轻触微响');
         });
       }
     }
 
+    /* ==================== 5. 四栏平滑切换 ==================== */
     function switchTab(nextKey, params) {
-      const targetTab = TABS.find(function (t) { return t.key === nextKey; });
+      var targetTab = null;
+      for (var i = 0; i < TABS.length; i++) {
+        if (TABS[i].key === nextKey) {
+          targetTab = TABS[i];
+          break;
+        }
+      }
       if (!targetTab) return;
-      const p = params || {};
 
-      const prevKey = state.activeTab;
-      const prevIdx = TABS.findIndex(function (t) { return t.key === prevKey; });
-      const nextIdx = TABS.findIndex(function (t) { return t.key === nextKey; });
-      const changed = prevKey !== nextKey;
+      var prevKey = state.activeTab;
+      var prevIdx = TABS.findIndex(function (t) { return t.key === prevKey; });
+      var nextIdx = TABS.findIndex(function (t) { return t.key === nextKey; });
+      var changed = prevKey !== nextKey;
 
       state.activeTab = nextKey;
 
       if (changed) {
-        const dirClass = nextIdx > prevIdx ? 'is-enter-right' : 'is-enter-left';
+        var dirClass = nextIdx > prevIdx ? 'is-enter-right' : 'is-enter-left';
         Object.keys(panes).forEach(function (k) {
-          const el = panes[k];
+          var el = panes[k];
           el.classList.remove('is-active', 'is-enter-right', 'is-enter-left');
           if (k === nextKey) {
             el.classList.add('is-active', dirClass);
           }
         });
 
-        // 顶栏标题平滑刷新
         if (titleEl) {
           titleEl.classList.remove('is-title-pop');
           void titleEl.offsetWidth;
@@ -822,41 +1046,48 @@
         }
 
         tabBtns.forEach(function (b) {
-          const on = b.getAttribute('data-tab') === nextKey;
+          var on = b.getAttribute('data-tab') === nextKey;
           b.classList.toggle('is-active', on);
           b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        positionTabIndicator(false);
       }
 
-      // 先切换可见性保证真实几何尺寸非零，再按需挂载对应模块
       if (nextKey === 'today') mountTodayPane();
       else if (nextKey === 'atlas') mountAtlasPane();
-      else if (nextKey === 'lab') mountLabPane(p.modelKey);
+      else if (nextKey === 'lab') mountLabPane();
       else if (nextKey === 'me') renderMePane();
+
+      if (params && params.modelKey && nextKey === 'atlas' && state.handles.atlas) {
+        try {
+          if (typeof state.handles.atlas.openModel === 'function') {
+            state.handles.atlas.openModel(params.modelKey);
+          }
+        } catch (_) {}
+      }
     }
 
-    /* Spotlight 下滑快搜面板逻辑 */
+    /* ==================== 6. Spotlight 顶部快搜浮层 ==================== */
+    var lastSpotResults = [];
+
     function renderSpotlightResults(query) {
-      const q = String(query || '').trim();
+      var q = String(query || '').trim();
       if (spotlightClear) spotlightClear.hidden = q.length === 0;
 
       if (!q) {
+        lastSpotResults = [];
         spotlightBody.innerHTML =
-          '<div class="sqx-m-spot-section">' +
-            '<div class="sqx-m-spot-heading">常用直达关键词</div>' +
-            '<div class="sqx-m-spot-chips">' +
-              SPOTLIGHT_QUICK_CHIPS.map(function (chip) {
-                return '<button type="button" class="sqx-m-spot-chip" data-spot-chip="' + esc(chip) + '">' + esc(chip) + '</button>';
-              }).join('') +
-            '</div>' +
+          '<div class="sqx-m-spot-heading">快速直达</div>' +
+          '<div class="sqx-m-spot-chips">' +
+            SPOTLIGHT_QUICK_CHIPS.map(function (chip) {
+              return '<button type="button" class="sqx-m-spot-chip" data-spot-chip="' + esc(chip) + '">' + esc(chip) + '</button>';
+            }).join('') +
           '</div>' +
-          '<div class="sqx-m-spot-hint">输入模型名、注意力机制（如 MLA / GQA）、算子或面经关键词即可瞬间跳转。</div>';
+          '<div class="sqx-m-spot-hint">输入模型名、架构关键词（如 MLA / MoE）或前沿榜单名即可直达。</div>';
 
         spotlightBody.querySelectorAll('[data-spot-chip]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             haptic('tick');
-            const kw = btn.getAttribute('data-spot-chip') || '';
+            var kw = btn.getAttribute('data-spot-chip') || '';
             spotlightInput.value = kw;
             renderSpotlightResults(kw);
             spotlightInput.focus();
@@ -865,27 +1096,22 @@
         return;
       }
 
-      let results = [];
-      try {
-        if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.searchAll === 'function') {
-          results = root.SQX_NATIVE_DATA.searchAll(q) || [];
-        }
-      } catch (_) {}
+      var results = searchModelsAndBenchmarks(q);
+      lastSpotResults = results;
 
       if (results.length === 0) {
         spotlightBody.innerHTML =
-          '<div class="sqx-m-spot-empty">未找到与「' + esc(q) + '」匹配的离线条目</div>';
+          '<div class="sqx-m-spot-empty">未找到与「' + esc(q) + '」匹配的模型或榜单</div>';
         return;
       }
 
       spotlightBody.innerHTML =
         '<div class="sqx-m-spot-list">' +
           results.map(function (item, idx) {
-            const typeLbl = SEARCH_TYPE_LABEL[item.type] || '条目';
-            const dotHex = item.hex || '#0071e3';
+            var typeLbl = item.type === 'model' ? '模型' : '榜单';
             return (
               '<button type="button" class="sqx-m-spot-row" data-spot-idx="' + idx + '">' +
-                '<span class="sqx-m-spot-dot" style="background:' + esc(dotHex) + '"></span>' +
+                '<span class="sqx-m-spot-dot" style="background:' + esc(item.hex || '#0071e3') + '"></span>' +
                 '<span class="sqx-m-spot-main">' +
                   '<span class="sqx-m-spot-title">' + esc(item.title) + '</span>' +
                   (item.subtitle ? '<span class="sqx-m-spot-sub">' + esc(item.subtitle) + '</span>' : '') +
@@ -901,8 +1127,8 @@
 
       spotlightBody.querySelectorAll('[data-spot-idx]').forEach(function (row) {
         row.addEventListener('click', function () {
-          const idx = Number(row.getAttribute('data-spot-idx'));
-          const item = results[idx];
+          var idx = Number(row.getAttribute('data-spot-idx'));
+          var item = results[idx];
           if (!item) return;
           handleSpotlightSelect(item);
         });
@@ -912,38 +1138,12 @@
     function handleSpotlightSelect(item) {
       haptic('pluck');
       closeSearch();
-      const t = item.type;
-      if (t === 'model') {
-        const modelKey = (item.payload && item.payload.key) || item.id;
-        switchTab('lab', { modelKey: modelKey });
-        showToast('已载入 ' + item.title + ' 实验台');
-      } else if (t === 'operator' || t === 'interview') {
-        switchTab('today');
-        // 尝试精准定位该卡；若不在卡片池中则切到对应分类
-        let matchedId = null;
-        try {
-          if (root.SQX_NATIVE_DATA && typeof root.SQX_NATIVE_DATA.getDeckCards === 'function') {
-            const allCards = root.SQX_NATIVE_DATA.getDeckCards('all') || [];
-            const found = allCards.find(function (c) {
-              return c.id === item.id || (item.title && c.title && c.title.indexOf(item.title) !== -1);
-            });
-            if (found) matchedId = found.id;
-          }
-        } catch (_) {}
-        if (state.handles.today) {
-          if (matchedId && typeof state.handles.today.focusCard === 'function') {
-            state.handles.today.focusCard(matchedId);
-          } else if (typeof state.handles.today.setCategory === 'function') {
-            state.handles.today.setCategory(t === 'operator' ? 'operator' : 'interview', { silent: true });
-          }
-        }
-        showToast('已跳转至「' + item.title + '」');
-      } else if (t === 'benchmark') {
-        switchTab('atlas');
-        showToast('已打开架构展廊');
+      if (item.type === 'model') {
+        openModel(item.id);
+        showToast('已打开 ' + item.title);
       } else {
-        const dest = (item.payload && item.payload.tab) || 'today';
-        switchTab(TABS.some(function (x) { return x.key === dest; }) ? dest : 'today');
+        openRadar({ key: item.id, query: item.title });
+        showToast('已切换至前沿榜单 · ' + item.title);
       }
     }
 
@@ -969,30 +1169,37 @@
       if (spotlightInput) spotlightInput.blur();
     }
 
-    // 绑定顶栏事件
+    /* ==================== 7. 事件绑定与生命周期 ==================== */
     shellEl.querySelector('[data-header-action="search"]').addEventListener('click', openSearch);
     shellEl.querySelector('[data-header-action="me"]').addEventListener('click', function () {
       haptic('tick');
       switchTab('me');
     });
 
-    // 绑定底部四栏导航事件
     tabbarEl.addEventListener('click', function (e) {
-      const btn = e.target.closest('.sqx-m-tab');
+      var btn = e.target.closest('.sqx-m-tab');
       if (!btn) return;
-      const key = btn.getAttribute('data-tab');
+      var key = btn.getAttribute('data-tab');
       if (!key) return;
       if (key !== state.activeTab) haptic('tick');
       switchTab(key);
     });
 
-    // 绑定 Spotlight 交互
     spotlightEl.querySelectorAll('[data-spotlight-close]').forEach(function (el) {
       el.addEventListener('click', closeSearch);
     });
+
     spotlightInput.addEventListener('input', function () {
       renderSpotlightResults(spotlightInput.value);
     });
+
+    spotlightInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && lastSpotResults.length > 0) {
+        e.preventDefault();
+        handleSpotlightSelect(lastSpotResults[0]);
+      }
+    });
+
     spotlightClear.addEventListener('click', function () {
       spotlightInput.value = '';
       renderSpotlightResults('');
@@ -1003,7 +1210,7 @@
       if (e.key === 'Escape' && state.searchOpen) {
         e.preventDefault();
         closeSearch();
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      } else if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 'k') {
         e.preventDefault();
         if (state.searchOpen) closeSearch();
         else openSearch();
@@ -1012,52 +1219,66 @@
     root.addEventListener('keydown', onKeyDown);
 
     function onGlobalProgress() {
-      syncHeaderAndBadges();
-      if (state.mountedTabs.me) renderMePane();
+      scheduleMeRefresh();
     }
     root.addEventListener('sqx-native-progress', onGlobalProgress);
 
+    function onGlobalDeskQueue() {
+      scheduleMeRefresh();
+    }
+    root.addEventListener('sqx-desk-queue', onGlobalDeskQueue);
+
     function onGlobalTheme(e) {
-      const nextTheme = e && e.detail && e.detail.theme ? e.detail.theme : getThemeSafe();
+      var nextTheme = e && e.detail && e.detail.theme ? e.detail.theme : getThemeSafe();
       syncThemeControlInMe(nextTheme);
     }
     root.addEventListener('sqx-native-theme', onGlobalTheme);
 
-    // 初始挂载今日三弦与状态同步
+    /* 初始挂载「今日」与状态同步 */
     mountTodayPane();
     syncHeaderAndBadges();
-    requestAnimationFrame(function () { positionTabIndicator(true); });
 
     function destroy() {
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('sqx-native-progress', onGlobalProgress);
+      root.removeEventListener('sqx-desk-queue', onGlobalDeskQueue);
       root.removeEventListener('sqx-native-theme', onGlobalTheme);
-      if (state.themeSlider) {
-        safeDestroyHandle(state.themeSlider);
-        state.themeSlider = null;
-      }
-      if (tabSlider && typeof tabSlider.destroy === 'function') {
-        try { tabSlider.destroy(); } catch (_) {}
-        tabSlider = null;
-      }
-      if (state.resetArmTimer) clearTimeout(state.resetArmTimer);
       if (state.toastTimer) clearTimeout(state.toastTimer);
+      if (state.meRefreshRaf) cancelAnimationFrame(state.meRefreshRaf);
       Object.keys(state.handles).forEach(function (k) {
         safeDestroyHandle(state.handles[k]);
       });
+      if (activeInstance && activeInstance.destroy === destroy) {
+        activeInstance = null;
+      }
       containerEl._sqxMobileDestroy = null;
     }
     containerEl._sqxMobileDestroy = destroy;
 
-    return {
+    var instance = {
       switchTab: switchTab,
+      openTab: switchTab,
+      openModel: openModel,
+      openRadar: openRadar,
       openSearch: openSearch,
       closeSearch: closeSearch,
       destroy: destroy,
     };
+    activeInstance = instance;
+    return instance;
   }
 
   root.SQX_MOBILE_APP = {
     mount: mount,
+    openTab: function (tabKey, params) {
+      if (activeInstance && typeof activeInstance.openTab === 'function') {
+        activeInstance.openTab(tabKey, params);
+      }
+    },
+    openModel: function (modelKey) {
+      if (activeInstance && typeof activeInstance.openModel === 'function') {
+        activeInstance.openModel(modelKey);
+      }
+    },
   };
 })(window);

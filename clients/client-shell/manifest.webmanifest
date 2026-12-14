@@ -1,7 +1,7 @@
 {
   "name": "三七弦 · 大模型展廊",
   "short_name": "三七弦",
-  "description": "面向大语言模型研究与工程实战的离线可读学习与模型图谱客户端",
+  "description": "三七弦移动伴侣：通勤前沿速报、154 模型口袋速查、312 榜单与 3 分钟直觉微练",
   "start_url": "./native/mobile.html",
   "scope": "./",
   "display": "standalone",

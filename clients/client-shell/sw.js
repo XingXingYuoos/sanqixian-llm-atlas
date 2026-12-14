@@ -1,5 +1,5 @@
-/* 三七弦 · 大模型展廊 — 原生双端离线缓存 Service Worker (v1.1.0) */
-const CACHE_NAME = 'sqx-client-v1-1-0';
+/* 三七弦 · 大模型展廊 — 原生双端离线缓存 Service Worker (v1.2.0) */
+const CACHE_NAME = 'sqx-client-v1-2-0';
 const CORE_ASSETS = [
   './',
   './manifest.webmanifest',
@@ -16,6 +16,9 @@ const CORE_ASSETS = [
   './native/desktop/desktop-app.js',
   './native/mobile/mobile-shell.css',
   './native/mobile/mobile-modules.css',
+  './native/mobile/mobile-today.css',
+  './native/mobile/mobile-pocket.css',
+  './native/mobile/mobile-radar.css',
   './native/mobile/swipe-deck.js',
   './native/mobile/gesture-atlas.js',
   './native/mobile/tactile-lab.js',

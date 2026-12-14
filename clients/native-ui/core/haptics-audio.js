@@ -311,7 +311,19 @@
     }
   }
 
-  var currentTheme = normalizeTheme(safeGetStorage(THEME_STORAGE_KEY) || 'light');
+  function readUrlTheme() {
+    try {
+      if (global.location && global.location.search && typeof URLSearchParams === 'function') {
+        var q = new URLSearchParams(global.location.search).get('theme');
+        if (q === 'dark' || q === 'light') return q;
+      }
+    } catch (_err) {
+      // Safe no-op in non-browser environments.
+    }
+    return '';
+  }
+
+  var currentTheme = normalizeTheme(readUrlTheme() || safeGetStorage(THEME_STORAGE_KEY) || 'light');
   // Apply synchronously at script load to eliminate any initial theme flash.
   applyThemeToDom(currentTheme);
 

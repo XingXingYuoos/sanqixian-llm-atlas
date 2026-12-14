@@ -1,0 +1,763 @@
+/* ============================================================================
+   三七弦 · 移动交互学习端 v2 · Tab 1「今日」(mobile/mobile-today.css)
+   设计基准：Apple News Today × Things 3 × Brilliant
+   结构：今日前沿（4 卡横向轻露头简报） + 今日三弦（每次 3 张轻盈直觉卡）
+   视口保障：375px / 390px 零水平溢出，双主题（Apple Light / Linear Obsidian Dark）
+   ============================================================================ */
+
+.sqx-m2-today {
+  --m2-canvas: var(--n-bg, #ffffff);
+  --m2-brief-bg: var(--n-surface, #f5f5f7);
+  --m2-brief-bg-active: #ececf0;
+  --m2-brief-shadow: none;
+  --m2-card-bg: #ffffff;
+  --m2-card-border: var(--n-line, var(--n-hairline, rgba(29, 29, 31, 0.08)));
+  --m2-card-shadow: 0 6px 24px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+  --m2-choice-bg: #f5f5f7;
+  --m2-choice-bg-active: #eaecef;
+  --m2-choice-border: transparent;
+  --m2-choice-key-bg: rgba(29, 29, 31, 0.06);
+  --m2-dot-idle: rgba(29, 29, 31, 0.16);
+  --m2-dot-done: var(--n-ink-1, #1d1d1f);
+  --m2-dot-cur: var(--n-accent, #0071e3);
+  --m2-ok: #139271;
+  --m2-ok-bg: rgba(19, 146, 113, 0.09);
+  --m2-ok-border: rgba(19, 146, 113, 0.34);
+  --m2-miss: #b45309;
+  --m2-miss-bg: rgba(180, 83, 9, 0.08);
+  --m2-miss-border: rgba(180, 83, 9, 0.28);
+  --m2-formula-bg: #f5f5f7;
+  --m2-primary-bg: #1d1d1f;
+  --m2-primary-ink: #ffffff;
+  --m2-accent: var(--n-accent, #0071e3);
+  --m2-accent-bg: rgba(0, 113, 227, 0.09);
+  --m2-accent-border: rgba(0, 113, 227, 0.26);
+  --m2-desk-bg: #f5f5f7;
+  --m2-desk-border: rgba(29, 29, 31, 0.08);
+
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: 16px 18px 28px;
+  background: var(--m2-canvas);
+  color: var(--n-ink-1, #1d1d1f);
+  font-family: var(--n-font-sans, 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme="dark"] .sqx-m2-today,
+[data-theme="dark"] .sqx-m2-today {
+  --m2-canvas: #0d0e12;
+  --m2-brief-bg: #16181f;
+  --m2-brief-bg-active: #1c1f28;
+  --m2-brief-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --m2-card-bg: #16181f;
+  --m2-card-border: rgba(255, 255, 255, 0.08);
+  --m2-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px rgba(0, 0, 0, 0.34);
+  --m2-choice-bg: #1e212b;
+  --m2-choice-bg-active: #252936;
+  --m2-choice-border: rgba(255, 255, 255, 0.05);
+  --m2-choice-key-bg: rgba(255, 255, 255, 0.08);
+  --m2-dot-idle: rgba(255, 255, 255, 0.18);
+  --m2-dot-done: #f5f5f7;
+  --m2-dot-cur: #0a84ff;
+  --m2-ok: #34d399;
+  --m2-ok-bg: rgba(52, 211, 153, 0.13);
+  --m2-ok-border: rgba(52, 211, 153, 0.38);
+  --m2-miss: #f3b652;
+  --m2-miss-bg: rgba(243, 182, 82, 0.12);
+  --m2-miss-border: rgba(243, 182, 82, 0.34);
+  --m2-formula-bg: #101218;
+  --m2-primary-bg: #f5f5f7;
+  --m2-primary-ink: #0d0e12;
+  --m2-accent: #0a84ff;
+  --m2-accent-bg: rgba(10, 132, 255, 0.16);
+  --m2-accent-border: rgba(10, 132, 255, 0.34);
+  --m2-desk-bg: #1e212b;
+  --m2-desk-border: rgba(255, 255, 255, 0.09);
+}
+
+/* ==================== 区块通用呼吸节奏 ==================== */
+.sqx-m2-section {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sqx-m2-section + .sqx-m2-section {
+  margin-top: 24px;
+}
+
+.sqx-m2-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 11px;
+  min-width: 0;
+}
+
+.sqx-m2-sec-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-radar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -6px -6px 0;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--m2-accent);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 150ms var(--n-ease, ease), transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-radar-link:active {
+  opacity: 0.65;
+  transform: scale(0.97);
+}
+
+/* ==================== Section 1：今日前沿横向轮播 ==================== */
+.sqx-m2-brief-rail {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 12px;
+  margin-inline: -18px;
+  padding: 2px 18px 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 18px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.sqx-m2-brief-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.sqx-m2-brief-card {
+  flex: 0 0 84%;
+  min-width: 84%;
+  max-width: 84%;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--m2-brief-bg);
+  box-shadow: var(--m2-brief-shadow);
+  color: var(--n-ink-1, #1d1d1f);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms var(--n-snap, ease), background-color 160ms var(--n-ease, ease);
+}
+
+.sqx-m2-brief-card:active {
+  transform: scale(0.985);
+  background: var(--m2-brief-bg-active);
+}
+
+.sqx-m2-brief-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.sqx-m2-brief-org {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+  line-height: 1.3;
+}
+
+.sqx-m2-brief-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot-light, var(--m2-accent));
+}
+
+:root[data-theme="dark"] .sqx-m2-brief-dot,
+[data-theme="dark"] .sqx-m2-brief-dot {
+  background: var(--dot-dark, var(--dot-light, var(--m2-accent)));
+}
+
+.sqx-m2-brief-org-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-brief-metric {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--n-ink-2, #424245);
+  white-space: nowrap;
+}
+
+.sqx-m2-brief-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--n-ink-1, #1d1d1f);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-brief-summary {
+  margin: 7px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.52;
+  color: var(--n-ink-2, #424245);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 39.5px;
+}
+
+.sqx-m2-brief-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--n-ink-3, #6e6e73);
+  line-height: 1.3;
+}
+
+.sqx-m2-brief-spec {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sqx-m2-brief-chev {
+  flex-shrink: 0;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--n-ink-3, #6e6e73);
+  opacity: 0.72;
+}
+
+/* ==================== Section 2：今日三弦进度指示 ==================== */
+.sqx-m2-pulse-prog {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.sqx-m2-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sqx-m2-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--m2-dot-idle);
+  transition: background-color 200ms var(--n-ease, ease), transform 200ms var(--n-snap, ease);
+}
+
+.sqx-m2-dot.is-done {
+  background: var(--m2-dot-done);
+}
+
+.sqx-m2-dot.is-current {
+  background: var(--m2-dot-cur);
+  transform: scale(1.18);
+}
+
+.sqx-m2-counter {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--n-ink-3, #6e6e73);
+  line-height: 1;
+}
+
+/* ==================== Section 2：单张轻盈直觉卡片 ==================== */
+.sqx-m2-pulse-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--m2-card-border);
+  border-radius: 20px;
+  background: var(--m2-card-bg);
+  box-shadow: var(--m2-card-shadow);
+  animation: sqx-m2-card-in 220ms var(--n-ease, ease) both;
+}
+
+@keyframes sqx-m2-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sqx-m2-kicker {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  color: var(--n-ink-3, #6e6e73);
+  margin-bottom: 7px;
+}
+
+.sqx-m2-card-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  color: var(--n-ink-1, #1d1d1f);
+  overflow-wrap: break-word;
+}
+
+.sqx-m2-card-prompt {
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--n-ink-2, #424245);
+  overflow-wrap: break-word;
+}
+
+/* ==================== 二选一按钮区（架构直觉） ==================== */
+.sqx-m2-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sqx-m2-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 13px 15px;
+  border: 1px solid var(--m2-choice-border);
+  border-radius: 13px;
+  background: var(--m2-choice-bg);
+  color: var(--n-ink-1, #1d1d1f);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.48;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--n-ease, ease),
+    border-color 180ms var(--n-ease, ease),
+    opacity 180ms var(--n-ease, ease),
+    transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-choice:active:not(:disabled) {
+  transform: scale(0.985);
+  background: var(--m2-choice-bg-active);
+}
+
+.sqx-m2-choice:disabled {
+  cursor: default;
+}
+
+.sqx-m2-choice-key {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 6px;
+  background: var(--m2-choice-key-bg);
+  color: var(--n-ink-3, #6e6e73);
+  font-family: var(--n-font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color 180ms var(--n-ease, ease), color 180ms var(--n-ease, ease);
+}
+
+.sqx-m2-choice-txt {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* 揭晓后语义态（仅在答题后克制上色） */
+.sqx-m2-choice.is-correct {
+  background: var(--m2-ok-bg);
+  border-color: var(--m2-ok-border);
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-choice.is-correct .sqx-m2-choice-key {
+  background: var(--m2-ok);
+  color: #ffffff;
+}
+
+.sqx-m2-choice.is-miss {
+  background: var(--m2-miss-bg);
+  border-color: var(--m2-miss-border);
+  color: var(--n-ink-2, #424245);
+}
+
+.sqx-m2-choice.is-miss .sqx-m2-choice-key {
+  background: rgba(180, 83, 9, 0.16);
+  color: var(--m2-miss);
+}
+
+:root[data-theme="dark"] .sqx-m2-choice.is-miss .sqx-m2-choice-key,
+[data-theme="dark"] .sqx-m2-choice.is-miss .sqx-m2-choice-key {
+  background: rgba(243, 182, 82, 0.2);
+}
+
+.sqx-m2-choice.is-dim {
+  opacity: 0.5;
+}
+
+/* ==================== 无选项卡片（面经 / 算子）操作区 ==================== */
+.sqx-m2-open-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  width: 100%;
+}
+
+.sqx-m2-primary-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m2-primary-bg);
+  color: var(--m2-primary-ink);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 150ms var(--n-snap, ease), opacity 160ms var(--n-ease, ease);
+}
+
+.sqx-m2-primary-pill:active {
+  transform: scale(0.98);
+  opacity: 0.88;
+}
+
+.sqx-m2-skip-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--n-ink-3, #6e6e73);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 150ms var(--n-ease, ease);
+}
+
+.sqx-m2-skip-link:active {
+  opacity: 0.6;
+}
+
+/* ==================== 原位展开：核心结论区（零 3D 翻转） ==================== */
+.sqx-m2-conclusion {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--m2-card-border);
+  animation: sqx-m2-reveal-in 220ms var(--n-ease, ease) both;
+}
+
+@keyframes sqx-m2-reveal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sqx-m2-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-verdict-head.is-ok {
+  color: var(--m2-ok);
+}
+
+.sqx-m2-verdict-head.is-miss {
+  color: var(--m2-miss);
+}
+
+.sqx-m2-answer-body {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.62;
+  color: var(--n-ink-2, #424245);
+  overflow-wrap: break-word;
+}
+
+.sqx-m2-formula-bar {
+  margin-top: 12px;
+  padding: 9px 12px;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 10px;
+  background: var(--m2-formula-bg);
+  color: var(--n-ink-1, #1d1d1f);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.sqx-m2-formula-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.sqx-m2-formula-bar sub,
+.sqx-m2-formula-bar sup {
+  font-size: 0.74em;
+  line-height: 0;
+}
+
+/* ==================== 底部均衡双按钮区 ==================== */
+.sqx-m2-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sqx-m2-desk-btn,
+.sqx-m2-next-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--n-ease, ease),
+    border-color 160ms var(--n-ease, ease),
+    color 160ms var(--n-ease, ease),
+    transform 140ms var(--n-snap, ease);
+}
+
+.sqx-m2-desk-btn {
+  border: 1px solid var(--m2-desk-border);
+  background: var(--m2-desk-bg);
+  color: var(--n-ink-2, #424245);
+}
+
+.sqx-m2-desk-btn:active {
+  transform: scale(0.975);
+}
+
+.sqx-m2-desk-btn.is-saved {
+  border-color: var(--m2-accent-border);
+  background: var(--m2-accent-bg);
+  color: var(--m2-accent);
+}
+
+.sqx-m2-next-btn {
+  border: 0;
+  background: var(--m2-accent);
+  color: #ffffff;
+}
+
+.sqx-m2-next-btn:active {
+  transform: scale(0.975);
+  opacity: 0.9;
+}
+
+/* ==================== 3/3 完成态（克制宁静） ==================== */
+.sqx-m2-pulse-card.is-complete {
+  padding: 28px 20px 22px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sqx-m2-done-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--m2-ok-bg);
+  color: var(--m2-ok);
+  margin-bottom: 14px;
+}
+
+.sqx-m2-done-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--n-ink-1, #1d1d1f);
+}
+
+.sqx-m2-done-sub {
+  margin: 7px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--n-ink-3, #6e6e73);
+}
+
+.sqx-m2-done-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.sqx-m2-pocket-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--m2-accent);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: opacity 150ms var(--n-ease, ease);
+}
+
+.sqx-m2-pocket-link:active {
+  opacity: 0.65;
+}
+
+/* ==================== 超窄屏兜底 (<360px) ==================== */
+@media (max-width: 359px) {
+  .sqx-m2-today {
+    padding: 14px 14px 26px;
+  }
+
+  .sqx-m2-brief-rail {
+    margin-inline: -14px;
+    padding-inline: 14px;
+    scroll-padding-inline: 14px;
+  }
+
+  .sqx-m2-pulse-card {
+    padding: 18px 16px;
+  }
+
+  .sqx-m2-desk-btn,
+  .sqx-m2-next-btn {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sqx-m2-pulse-card,
+  .sqx-m2-conclusion {
+    animation: none !important;
+  }
+}

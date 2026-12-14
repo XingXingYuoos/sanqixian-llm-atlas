@@ -47,20 +47,20 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>',
     panelRight:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>',
-    /* 官方三七弦几何徽记回退 SVG：圆场内 3 粗弦 + 7 细弦，不含文字 */
+    /* 官方三七弦全铺方章回退 SVG：哑光深炭底 #292824 上 3 根象牙粗弦 + 7 根暖铜细弦 */
     brandSvg:
-      '<svg class="sqx-dt-brand-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
-      '<circle cx="16" cy="16" r="14.5" fill="#111216" stroke="rgba(212,136,26,0.55)" stroke-width="1.2"/>' +
-      '<line x1="7.5" y1="5.5" x2="7.5" y2="26.5" stroke="#F5F5F7" stroke-width="1.65" stroke-linecap="round"/>' +
-      '<line x1="10.2" y1="4.2" x2="10.2" y2="27.8" stroke="#F5F5F7" stroke-width="1.65" stroke-linecap="round"/>' +
-      '<line x1="12.9" y1="3.6" x2="12.9" y2="28.4" stroke="#F5F5F7" stroke-width="1.65" stroke-linecap="round"/>' +
-      '<line x1="16.2" y1="3.5" x2="16.2" y2="28.5" stroke="#D4881A" stroke-width="0.72" stroke-opacity="0.92"/>' +
-      '<line x1="18.0" y1="3.7" x2="18.0" y2="28.3" stroke="#E5E7EB" stroke-width="0.65" stroke-opacity="0.82"/>' +
-      '<line x1="19.8" y1="4.1" x2="19.8" y2="27.9" stroke="#E5E7EB" stroke-width="0.65" stroke-opacity="0.78"/>' +
-      '<line x1="21.6" y1="4.8" x2="21.6" y2="27.2" stroke="#E5E7EB" stroke-width="0.65" stroke-opacity="0.72"/>' +
-      '<line x1="23.3" y1="5.8" x2="23.3" y2="26.2" stroke="#E5E7EB" stroke-width="0.65" stroke-opacity="0.68"/>' +
-      '<line x1="24.9" y1="7.2" x2="24.9" y2="24.8" stroke="#E5E7EB" stroke-width="0.65" stroke-opacity="0.62"/>' +
-      '<line x1="26.4" y1="9.2" x2="26.4" y2="22.8" stroke="#E5E7EB" stroke-width="0.65" stroke-opacity="0.56"/>' +
+      '<svg class="sqx-dt-brand-svg" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="border-radius:6px;overflow:hidden">' +
+      '<rect width="32" height="32" fill="#292824"/>' +
+      '<path d="M-0.5 6.5 Q5.6 16.5 10.2 32.5" stroke="#E8E0CE" stroke-width="1.35" stroke-linecap="round"/>' +
+      '<path d="M0.2 -0.5 Q7.6 13.5 13.6 32.5" stroke="#E8E0CE" stroke-width="1.35" stroke-linecap="round"/>' +
+      '<path d="M4.8 -0.5 Q12.2 13 17.5 32.5" stroke="#E8E0CE" stroke-width="1.35" stroke-linecap="round"/>' +
+      '<path d="M27.5 -0.5 Q18.4 14 14.0 32.5" stroke="#B5A388" stroke-width="0.74" stroke-opacity="0.92"/>' +
+      '<path d="M30.5 -0.5 Q21.1 14.5 16.3 32.5" stroke="#B5A388" stroke-width="0.72" stroke-opacity="0.90"/>' +
+      '<path d="M32.5 1.8 Q23.2 15.5 18.5 32.5" stroke="#B5A388" stroke-width="0.70" stroke-opacity="0.88"/>' +
+      '<path d="M32.5 5.2 Q25.0 17.0 20.6 32.5" stroke="#B5A388" stroke-width="0.70" stroke-opacity="0.86"/>' +
+      '<path d="M32.5 8.8 Q26.8 18.8 22.8 32.5" stroke="#B5A388" stroke-width="0.68" stroke-opacity="0.84"/>' +
+      '<path d="M32.5 12.6 Q28.4 21.0 24.9 32.5" stroke="#B5A388" stroke-width="0.68" stroke-opacity="0.82"/>' +
+      '<path d="M32.5 16.6 Q29.9 23.2 27.0 32.5" stroke="#B5A388" stroke-width="0.66" stroke-opacity="0.78"/>' +
       '</svg>',
   };
 
@@ -604,8 +604,8 @@
       <div class="sqx-dt-root" style="--split-left: ${st.splitPct}%;">
         <aside class="sqx-dt-rail" aria-label="工作台模式切换">
           <div class="sqx-dt-rail-top">
-            <button type="button" class="sqx-dt-brand" data-action="brand-home" title="三七弦 · 大模型图鉴原生桌面工作台">
-              <img src="../icons/32x32.png" alt="三七弦" />
+            <button type="button" class="sqx-dt-brand" data-action="brand-home" title="三七弦 · 大模型展廊桌面工作台">
+              <img src="../icons/128x128.png" alt="三七弦" />
               ${ICONS.brandSvg}
             </button>
             <nav class="sqx-dt-nav"></nav>

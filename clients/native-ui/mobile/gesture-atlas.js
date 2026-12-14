@@ -1,20 +1,57 @@
 /* ============================================================================
-   三七弦 · 移动端手势架构解剖台 (gesture-atlas.js)
-   契约出口：window.SQX_MOBILE_ATLAS.mount(hostEl, { onOpenLab })
-   严格遵循 core/CONTRACT.md 与 core/tokens.css（Apple × Linear 空间触控设计）
+   三七弦 · 移动端 v2 Tab 2「速查」口袋规格表、单指显卡速算与双模型快比 (gesture-atlas.js)
+   契约出口：window.SQX_MOBILE_ATLAS = { mount(hostEl, opts) }
+   返回句柄：{ destroy(), openModel(modelKey) }
+   数据契约：window.SQX_NATIVE_DATA / window.SQX_DESK_QUEUE / opts.onDeskQueueChange
    ============================================================================ */
 (function (root) {
   'use strict';
 
-  var SHEET_DETENTS = [0.22, 0.56, 0.84];
-  var BLOCK_ORDER = ['embed', 'attn', 'norm', 'ffn', 'head'];
-  var CONDUIT_LABELS = {
-    top: 'Token IDs [B, L]',
-    'embed-attn': 'h₀ · 残差流',
-    'attn-norm': 'h + Attn(h)',
-    'norm-ffn': 'RMSNorm(h)',
-    'ffn-head': 'hₗ · 终层隐态',
-    bottom: 'Logits [B, L, V]'
+  var INITIAL_ALL_LIMIT = 45;
+  var DESK_STORAGE_KEY = 'sqx_desk_queue_v1';
+
+  var VENDORS = [
+    { id: 'all',       label: '全部' },
+    { id: 'deepseek',  label: 'DeepSeek' },
+    { id: 'qwen',      label: 'Qwen' },
+    { id: 'openai',    label: 'OpenAI' },
+    { id: 'anthropic', label: 'Anthropic' },
+    { id: 'google',    label: 'Google' },
+    { id: 'meta',      label: 'Meta' },
+    { id: 'zhipu',     label: '智谱' }
+  ];
+
+  var PREFERRED_PEER_KEYS = [
+    'deepseek-v3',
+    'qwen3-235b-a22b',
+    'llama-4-maverick',
+    'gpt-oss-120b',
+    'glm-5-744b',
+    'qwen3-next-80b-a3b'
+  ];
+
+  var PRECISION_OPTIONS = [
+    { bits: 8,  label: 'FP8' },
+    { bits: 16, label: 'BF16' },
+    { bits: 4,  label: 'INT4' }
+  ];
+
+  var CONTEXT_OPTIONS = [
+    { tokens: 32768,  label: '32K' },
+    { tokens: 131072, label: '128K' }
+  ];
+
+  var SUB_CHARS = {
+    '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄',
+    '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+    'a': 'ₐ', 'e': 'ₑ', 'h': 'ₕ', 'i': 'ᵢ', 'k': 'ₖ',
+    'l': 'ₗ', 'm': 'ₘ', 'n': 'ₙ', 'o': 'ₒ', 't': 'ₜ', 'x': 'ₓ'
+  };
+
+  var SUP_CHARS = {
+    '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
+    '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+    'T': 'ᵀ', 'n': 'ⁿ', '-': '⁻', '+': '⁺'
   };
 
   function esc(str) {
@@ -33,437 +70,50 @@
     } catch (_) {}
   }
 
-  /* 将平衡括号上标 ^(...) 转为 ^{...}，便于 SQX_MATH 规范排版 */
-  function convertParenSuperscript(s) {
-    var out = '';
-    var i = 0;
-    while (i < s.length) {
-      if (s[i] === '^' && s[i + 1] === '(') {
-        var depth = 0;
-        var j = i + 1;
-        for (; j < s.length; j++) {
-          if (s[j] === '(') depth++;
-          else if (s[j] === ')') {
-            depth--;
-            if (depth === 0) break;
-          }
-        }
-        if (depth === 0) {
-          out += '^{' + s.slice(i + 2, j) + '}';
-          i = j + 1;
-          continue;
-        }
-      }
-      out += s[i++];
-    }
-    return out;
-  }
-
-  /* 将可能含少量 LaTeX 宏、^(...) 上标及 c_KV 裸下划线的公式规范化并交由 SQX_MATH.renderInline 排版 */
-  function normalizeTexInput(raw) {
+  /* 兜底清洗文本，确保零裸 TeX（_{ / ^{ / \frac 等）泄露至移动端正文 */
+  function cleanPlainText(raw) {
     var s = String(raw == null ? '' : raw).trim();
     if (!s) return '';
     s = s
       .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit)\{([^{}]+)\}/g, '$1')
-      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1) / ($2)')
+      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)')
       .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
-      .replace(/\\cdot/g, '·')
-      .replace(/\\times/g, '×')
-      .replace(/\\sum/g, '∑')
-      .replace(/\\prod/g, '∏')
-      .replace(/\\infty/g, '∞')
-      .replace(/\\approx/g, '≈')
-      .replace(/\\le\b/g, '≤')
-      .replace(/\\ge\b/g, '≥')
-      .replace(/\\rightarrow|\\to\b/g, '→')
-      .replace(/\\in\b/g, '∈')
-      .replace(/\\mathbb\{R\}/g, 'ℝ')
+      .replace(/\\cdot\b/g, '·')
+      .replace(/\\times\b/g, '×')
+      .replace(/\\sum\b/g, '∑')
+      .replace(/\\le\b|\\leq\b/g, '≤')
+      .replace(/\\ge\b|\\geq\b/g, '≥')
+      .replace(/\\approx\b/g, '≈')
+      .replace(/\\infty\b/g, '∞')
+      .replace(/\\theta\b/g, 'θ')
       .replace(/\\alpha\b/g, 'α')
       .replace(/\\beta\b/g, 'β')
       .replace(/\\gamma\b/g, 'γ')
-      .replace(/\\theta\b/g, 'θ')
-      .replace(/\\sigma\b/g, 'σ')
-      .replace(/\\epsilon|\\varepsilon/g, 'ε')
-      .replace(/\\top\b/g, '⊤')
-      .replace(/\\left|\\right/g, '')
-      .replace(/\\,/g, ' ');
-    s = convertParenSuperscript(s);
-    s = s.replace(/([A-Za-z])ₜ\^\{/g, '$1_{t}^{');
-    s = s.replace(/([A-Za-zα-ωΑ-Ω][A-Za-z0-9]*)_([A-Za-z0-9]+)/g, '$1_{$2}');
+      .replace(/\\left|\\right/g, '');
+    s = s.replace(/\^\{([^{}]+)\}/g, function (_m, inner) {
+      var out = '';
+      for (var i = 0; i < inner.length; i++) {
+        var ch = SUP_CHARS[inner[i]];
+        if (!ch) return '^' + inner;
+        out += ch;
+      }
+      return out;
+    });
+    s = s.replace(/_\{([^{}]+)\}/g, function (_m, inner) {
+      var out = '';
+      for (var i = 0; i < inner.length; i++) {
+        var ch = SUB_CHARS[inner[i]];
+        if (!ch) return inner;
+        out += ch;
+      }
+      return out;
+    });
     return s;
   }
 
-  function fallbackMathHtml(s) {
-    var html = esc(s);
-    html = html.replace(/_\{([^{}]+)\}/g, '<sub class="sqx-msub">$1</sub>');
-    html = html.replace(/\^\{([^{}]+)\}/g, '<sup class="sqx-msup">$1</sup>');
-    html = html.replace(/([A-Za-z0-9\)\]])_([A-Za-z0-9]+)/g, '$1<sub class="sqx-msub">$2</sub>');
-    html = html.replace(/([A-Za-z0-9\)\]])\^([A-Za-z0-9⊤\*]+)/g, '$1<sup class="sqx-msup">$2</sup>');
-    html = html.replace(/[{}]/g, '');
-    return html;
-  }
-
-  function renderMath(raw) {
-    var cleaned = normalizeTexInput(raw);
-    if (!cleaned) return '';
-    if (root.SQX_MATH && typeof root.SQX_MATH.renderInline === 'function') {
-      try {
-        var rendered = root.SQX_MATH.renderInline(cleaned);
-        if (rendered && !/[_^]\{/.test(rendered)) {
-          return rendered.replace(/\{([^{}<>]+)\}/g, '$1');
-        }
-      } catch (_) {}
-    }
-    return fallbackMathHtml(cleaned);
-  }
-
-  /* 从完整模型对象提取精炼规格胶囊：如 "671B-A37B · MLA" */
-  function shortAttnTag(model) {
-    var attn = String((model && model.attention) || '');
-    var mix = String((model && model.layerMix) || '');
-    var combo = attn + ' ' + mix;
-    if (/MLA/i.test(combo)) return /DSA/i.test(combo) ? 'MLA/DSA' : 'MLA';
-    if (/DeltaNet|KDA|Delta\s*Attention/i.test(combo)) return 'DeltaNet';
-    if (/Mamba/i.test(combo)) return 'Mamba-2';
-    if (/Linear|RWKV|SSM/i.test(combo)) return 'Hybrid';
-    if (/SWA|sliding-window/i.test(combo)) return 'GQA+SWA';
-    if (/GQA/i.test(combo)) return 'GQA';
-    if (/MQA|Multi-query/i.test(combo)) return 'MQA';
-    if (/MHA/i.test(combo)) return 'MHA';
-    return (model && model.decoderZh) || 'Transformer';
-  }
-
-  function formatModelSpec(model) {
-    if (!model) return '';
-    var total = String(model.total || '').trim();
-    var active = String(model.active || '').trim();
-    var scale = total || (model.totalB ? model.totalB + 'B' : '');
-    if (active && active !== total) {
-      scale = scale ? scale + '-A' + active : active;
-    }
-    var attnTag = shortAttnTag(model);
-    return scale ? scale + ' · ' + attnTag : attnTag;
-  }
-
-  function formatContextShort(model) {
-    var tok = Number(model && model.contextTokens);
-    if (tok >= 1000000) return Math.round(tok / 100000) / 10 + 'M';
-    if (tok >= 1000) return Math.round(tok / 1024) + 'K';
-    var raw = String((model && model.context) || '').trim();
-    if (!raw) return '—';
-    var m = raw.match(/\d+/);
-    if (m) {
-      var n = Number(m[0]);
-      if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + 'M';
-      if (n >= 1024) return Math.round(n / 1024) + 'K';
-      return String(n);
-    }
-    return raw.slice(0, 12);
-  }
-
-  function shortDisplayName(name) {
-    return String(name || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(name || '');
-  }
-
-  function normalizeBlocks(model) {
-    var list = (model && Array.isArray(model.blocks) && model.blocks.length)
-      ? model.blocks
-      : [];
-    if (list.length) return list;
-    return [
-      {
-        id: 'embed',
-        tag: '01 EMBED',
-        name: '词表嵌入层',
-        mechanism: 'Token Embedding',
-        tensorHint: '[B, L] → [B, L, d_model]',
-        formula: 'h_0 = E[x] ∈ ℝ^{B×L×d}',
-        vramSharePct: 6,
-        note: '将离散词元映射至高维语义向量空间，词表越大嵌入矩阵显存占比越高。'
-      },
-      {
-        id: 'attn',
-        tag: '02 ATTN',
-        name: '序列混合与注意力层',
-        mechanism: shortAttnTag(model),
-        tensorHint: '[B, L, d] → Q/K/V → [B, L, d]',
-        formula: 'Attn(Q,K,V) = softmax(Q·K^⊤ / √d_k)·V',
-        vramSharePct: 26,
-        note: '决定长上下文 KV 缓存体积与解码期带宽瓶颈的核心模块。'
-      },
-      {
-        id: 'norm',
-        tag: '03 NORM',
-        name: '残差与归一化层',
-        mechanism: 'Pre-RMSNorm',
-        tensorHint: 'h_l = h_{l-1} + SubLayer(RMSNorm(h_{l-1}))',
-        formula: 'RMSNorm(x) = x / √(mean(x^2) + ε) ⊙ γ',
-        vramSharePct: 1,
-        note: '参数占比极小却掌控深层训练梯度稳定与数值动态范围。'
-      },
-      {
-        id: 'ffn',
-        tag: '04 FFN',
-        name: '前馈知识与专家网络',
-        mechanism: (model && model.decoder) || 'SwiGLU FFN',
-        tensorHint: '[B, L, d] → SwiGLU / MoE → [B, L, d]',
-        formula: 'FFN(x) = (SiLU(xW_g) ⊙ xW_u)·W_d',
-        vramSharePct: 61,
-        note: '承载模型绝大部分权重参数与事实知识容量。'
-      },
-      {
-        id: 'head',
-        tag: '05 HEAD',
-        name: '输出投影与采样头',
-        mechanism: 'LM Head',
-        tensorHint: '[B, L, d] → [B, L, V]',
-        formula: 'p(x_{t+1}|x_{≤t}) = softmax(RMSNorm(h_L)·W_out^⊤)',
-        vramSharePct: 6,
-        note: '将终层隐状态映射回全词表 logits 分布并进入温度/核采样阶段。'
-      }
-    ];
-  }
-
-  /* 仅当 SQX_SPRING.attachSnapSheet 不可用时启用的极简降级抽屉控制器 */
-  function createFallbackSnapSheet(sheetEl, handleEl, opts) {
-    var detents = (opts && opts.detents) || SHEET_DETENTS;
-    var curIdx = typeof (opts && opts.initial) === 'number' ? opts.initial : 1;
-    var destroyed = false;
-    var dragging = false;
-    var startY = 0;
-    var startRatio = detents[curIdx];
-    var currentRatio = startRatio;
-
-    function getParentH() {
-      var p = sheetEl.parentElement;
-      return (p && p.clientHeight) || root.innerHeight || 640;
-    }
-
-    function applyRatio(ratio, animate) {
-      currentRatio = Math.max(0.14, Math.min(0.94, ratio));
-      var h = getParentH();
-      var ty = Math.round((1 - currentRatio) * h);
-      sheetEl.style.transition = animate ? 'transform 340ms cubic-bezier(0.22, 1.12, 0.36, 1)' : 'none';
-      sheetEl.style.transform = 'translate3d(0,' + ty + 'px,0)';
-      var minD = detents[0] || 0.22;
-      var maxD = detents[detents.length - 1] || 0.84;
-      var prog = Math.max(0, Math.min(1, (currentRatio - minD) / Math.max(0.01, maxD - minD)));
-      sheetEl.style.setProperty('--sheet-progress', prog.toFixed(3));
-      if (opts && typeof opts.onProgress === 'function') opts.onProgress(prog);
-    }
-
-    function snapTo(idx) {
-      if (destroyed) return;
-      curIdx = Math.max(0, Math.min(detents.length - 1, idx));
-      applyRatio(detents[curIdx], true);
-      if (opts && typeof opts.onChange === 'function') opts.onChange(curIdx);
-    }
-
-    var dragMoved = 0;
-    var dragStartTime = 0;
-
-    function onDown(e) {
-      if (e.button && e.button !== 0) return;
-      dragging = true;
-      startY = e.clientY;
-      startRatio = currentRatio;
-      dragMoved = 0;
-      dragStartTime = Date.now();
-      sheetEl.style.transition = 'none';
-      try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
-    }
-
-    function onMove(e) {
-      if (!dragging) return;
-      var dy = e.clientY - startY;
-      if (Math.abs(dy) > dragMoved) dragMoved = Math.abs(dy);
-      var h = getParentH();
-      applyRatio(startRatio - dy / h, false);
-    }
-
-    function onUp() {
-      if (!dragging) return;
-      dragging = false;
-      if (dragMoved < 6 && (Date.now() - dragStartTime) < 260) {
-        snapTo((curIdx + 1) % detents.length);
-        safeHaptic('tick');
-        return;
-      }
-      var best = 0;
-      var bestDist = Infinity;
-      for (var i = 0; i < detents.length; i++) {
-        var d = Math.abs(detents[i] - currentRatio);
-        if (d < bestDist) { bestDist = d; best = i; }
-      }
-      snapTo(best);
-      safeHaptic('tick');
-    }
-
-    handleEl.addEventListener('pointerdown', onDown);
-    handleEl.addEventListener('pointermove', onMove);
-    handleEl.addEventListener('pointerup', onUp);
-    handleEl.addEventListener('pointercancel', onUp);
-    applyRatio(detents[curIdx], false);
-    if (opts && typeof opts.onChange === 'function') opts.onChange(curIdx);
-
-    return {
-      snapTo: snapTo,
-      destroy: function () {
-        destroyed = true;
-        handleEl.removeEventListener('pointerdown', onDown);
-        handleEl.removeEventListener('pointermove', onMove);
-        handleEl.removeEventListener('pointerup', onUp);
-        handleEl.removeEventListener('pointercancel', onUp);
-      }
-    };
-  }
-
-  /* 仅当 SQX_SPRING.attachVerticalScrub 不可用时的 5 层纵滑扫弦降级绑定 */
-  function createFallbackVerticalScrub(containerEl, itemSelector, opts) {
-    var threshold = (opts && opts.tapThreshold) || 8;
-    var pointerId = null;
-    var startX = 0;
-    var startY = 0;
-    var scrubbing = false;
-    var lastIdx = -1;
-    var lastEl = null;
-
-    function findItemAtY(clientY) {
-      var nodes = containerEl.querySelectorAll(itemSelector);
-      if (!nodes.length) return null;
-      var bestIdx = -1;
-      var bestEl = null;
-      var bestDist = Infinity;
-      for (var i = 0; i < nodes.length; i++) {
-        var r = nodes[i].getBoundingClientRect();
-        if (clientY >= r.top - 10 && clientY <= r.bottom + 10) {
-          return { idx: i, el: nodes[i] };
-        }
-        var mid = (r.top + r.bottom) * 0.5;
-        var d = Math.abs(clientY - mid);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = i;
-          bestEl = nodes[i];
-        }
-      }
-      return bestEl ? { idx: bestIdx, el: bestEl } : null;
-    }
-
-    function onDown(e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (pointerId !== null) return;
-      if (!e.target || !e.target.closest || !e.target.closest(itemSelector)) return;
-      pointerId = e.pointerId;
-      startX = e.clientX;
-      startY = e.clientY;
-      scrubbing = false;
-      lastIdx = -1;
-      lastEl = null;
-    }
-
-    function onMove(e) {
-      if (pointerId === null || e.pointerId !== pointerId) return;
-      var dx = e.clientX - startX;
-      var dy = e.clientY - startY;
-      if (!scrubbing) {
-        if (Math.hypot(dx, dy) < threshold) return;
-        if (Math.abs(dy) < Math.abs(dx)) {
-          pointerId = null;
-          return;
-        }
-        scrubbing = true;
-        try { containerEl.setPointerCapture(e.pointerId); } catch (_) {}
-        if (opts && typeof opts.onStart === 'function') opts.onStart();
-      }
-      if (e.cancelable) e.preventDefault();
-      var hit = findItemAtY(e.clientY);
-      if (hit && hit.idx !== lastIdx) {
-        lastIdx = hit.idx;
-        lastEl = hit.el;
-        if (opts && typeof opts.onStep === 'function') opts.onStep(hit.idx, hit.el);
-      }
-    }
-
-    function finish(e) {
-      if (pointerId === null || e.pointerId !== pointerId) return;
-      var wasScrubbing = scrubbing;
-      try { containerEl.releasePointerCapture(e.pointerId); } catch (_) {}
-      pointerId = null;
-      scrubbing = false;
-      if (wasScrubbing) {
-        if (opts && typeof opts.onEnd === 'function') opts.onEnd(lastIdx, lastEl);
-      }
-    }
-
-    containerEl.addEventListener('pointerdown', onDown);
-    containerEl.addEventListener('pointermove', onMove, { passive: false });
-    containerEl.addEventListener('pointerup', finish);
-    containerEl.addEventListener('pointercancel', finish);
-
-    return {
-      destroy: function () {
-        containerEl.removeEventListener('pointerdown', onDown);
-        containerEl.removeEventListener('pointermove', onMove);
-        containerEl.removeEventListener('pointerup', finish);
-        containerEl.removeEventListener('pointercancel', finish);
-      }
-    };
-  }
-
-  function buildConduitSvg(conduitId, label, isLit) {
-    return (
-      '<div class="sqx-ma-conduit' + (isLit ? ' is-lit' : '') + '" data-conduit="' + esc(conduitId) + '" aria-hidden="true">' +
-        '<svg class="sqx-ma-conduit-svg" viewBox="0 0 120 34" preserveAspectRatio="none">' +
-          '<path class="sqx-ma-silk-side" d="M48,0 C48,12 52,22 52,34" />' +
-          '<path class="sqx-ma-silk-side" d="M72,0 C72,12 68,22 68,34" />' +
-          '<path class="sqx-ma-silk-core" d="M60,0 L60,34" />' +
-          '<path class="sqx-ma-silk-pulse" d="M60,0 L60,34" />' +
-        '</svg>' +
-        (label ? '<span class="sqx-ma-conduit-tag">' + esc(label) + '</span>' : '') +
-      '</div>'
-    );
-  }
-
-  function matchFilter(model, query, mech) {
-    if (mech && mech !== 'all') {
-      var attn = String(model.attention || '') + ' ' + String(model.layerMix || '');
-      var dec = String(model.decoder || '') + ' ' + String(model.decoderZh || '');
-      if (mech === 'mla' && !/MLA/i.test(attn)) return false;
-      if (mech === 'moe' && !/MoE|稀疏/i.test(dec)) return false;
-      if (mech === 'gqa' && !/GQA/i.test(attn)) return false;
-      if (mech === 'hybrid' && !/hybrid|混合|Mamba|Delta|Linear/i.test(attn + ' ' + dec)) return false;
-      if (mech === 'dense' && !/Dense|稠密/i.test(dec)) return false;
-    }
-    if (!query) return true;
-    var q = query.toLowerCase();
-    var hay = [
-      model.name,
-      model.company,
-      model.key,
-      model.attention,
-      model.decoder,
-      model.decoderZh,
-      model.layerMix,
-      model.total
-    ].join(' ').toLowerCase();
-    return hay.indexOf(q) !== -1;
-  }
-
-  function sortModelsForCatalog(models, flagships) {
-    var flagRank = Object.create(null);
-    for (var i = 0; i < flagships.length; i++) {
-      if (flagships[i] && flagships[i].key) flagRank[flagships[i].key] = i;
-    }
-    return models.slice().sort(function (a, b) {
-      var ra = Object.prototype.hasOwnProperty.call(flagRank, a.key) ? flagRank[a.key] : 9999;
-      var rb = Object.prototype.hasOwnProperty.call(flagRank, b.key) ? flagRank[b.key] : 9999;
-      if (ra !== rb) return ra - rb;
-      var da = String(a.date || '');
-      var db = String(b.date || '');
-      if (da !== db) return db.localeCompare(da);
-      return (Number(b.totalB) || 0) - (Number(a.totalB) || 0);
-    });
+  function isDarkCompanyHex(hex) {
+    var h = String(hex || '').trim().toLowerCase();
+    return h === '#2b303a' || h === '#1e222a' || h === '#1d1d1f' || h === '#111216' || h === '#000000';
   }
 
   function formatYearMonth(dateStr) {
@@ -472,957 +122,1210 @@
     return m ? m[1] : s.slice(0, 7);
   }
 
+  function isClosedModel(model) {
+    if (!model) return true;
+    return Boolean(model.isProprietary) || !(Number(model.totalB) > 0);
+  }
+
+  function formatKvClean(model) {
+    if (!model) return '未公开';
+    var raw = String(model.kv || '').trim();
+    if (model.kvUnknown || !raw || /^(n\/a|未公开|unknown|-|—)$/i.test(raw)) {
+      return '未公开';
+    }
+    return cleanPlainText(raw);
+  }
+
+  function shortAttnTag(model) {
+    if (!model) return 'Transformer';
+    var attn = String(model.attention || '');
+    var mix = String(model.layerMix || '');
+    var combo = attn + ' ' + mix;
+    if (/MLA/i.test(combo)) return /DSA|Sparse/i.test(combo) ? 'MLA/DSA' : 'MLA';
+    if (/DeltaNet|KDA|Delta\s*Attention/i.test(combo)) return 'DeltaNet';
+    if (/Mamba/i.test(combo)) return 'Mamba-2';
+    if (/mLSTM|Recurrent|No self-attention/i.test(combo + ' ' + String(model.decoder || ''))) return 'mLSTM';
+    if (/Linear|RWKV|SSM|Lightning/i.test(combo)) return 'Hybrid';
+    if (/SWA|sliding-window/i.test(combo)) return 'GQA+SWA';
+    if (/GQA|Grouped/i.test(combo)) return 'GQA';
+    if (/MQA|Multi-query|多查询/i.test(combo)) return 'MQA';
+    if (/MHA/i.test(combo)) return 'MHA';
+    if (isClosedModel(model)) return '未公开';
+    return cleanPlainText(model.decoderZh || 'Transformer');
+  }
+
+  function formatParamSpec(model) {
+    if (!model) return '—';
+    if (isClosedModel(model)) return '闭源 API';
+    var total = String(model.total || '').trim() || (model.totalB ? model.totalB + 'B' : '');
+    var active = String(model.active || '').trim();
+    if (active && active !== total && !/未公开|n\/a/i.test(active)) {
+      return total ? total + '-A' + active : active;
+    }
+    return total || '—';
+  }
+
+  function formatTotalCell(model) {
+    if (!model || isClosedModel(model)) return '未公开';
+    return cleanPlainText(model.total || (model.totalB + 'B'));
+  }
+
+  function formatActiveCell(model) {
+    if (!model || isClosedModel(model)) return '未公开';
+    var active = String(model.active || '').trim();
+    if (active && !/未公开|n\/a/i.test(active)) return cleanPlainText(active);
+    return cleanPlainText(model.total || (model.activeB + 'B'));
+  }
+
+  function formatContextCell(model) {
+    if (!model) return '—';
+    var ctx = String(model.context || '').trim();
+    if (ctx) return cleanPlainText(ctx);
+    var tok = Number(model.contextTokens) || 0;
+    if (tok >= 1000000) return Math.round(tok / 100000) / 10 + 'M';
+    if (tok >= 1024) return Math.round(tok / 1024) + 'K';
+    return tok > 0 ? String(tok) : '—';
+  }
+
+  function formatDecoderTag(model) {
+    if (!model) return '模型';
+    var zh = String(model.decoderZh || '').trim();
+    if (zh) return cleanPlainText(zh);
+    if (isClosedModel(model)) return '闭源旗舰';
+    return model.isMoE ? '稀疏 MoE' : '稠密';
+  }
+
+  function formatRightSub(model) {
+    if (!model) return '';
+    if (isClosedModel(model)) {
+      return formatContextCell(model) + ' 上下文';
+    }
+    var attn = shortAttnTag(model);
+    var kv = formatKvClean(model);
+    if (kv !== '未公开') {
+      return attn + ' · ' + kv;
+    }
+    return attn + ' · ' + formatContextCell(model) + ' 窗';
+  }
+
+  function formatSubLine(model) {
+    var parts = [];
+    if (model.company) parts.push(cleanPlainText(model.company));
+    var ym = formatYearMonth(model.date);
+    if (ym) parts.push(ym);
+    var dec = formatDecoderTag(model);
+    if (dec) parts.push(dec);
+    return parts.join(' · ');
+  }
+
+  /* 构造不歧义短名：单规格家族省略尾括号，多尺寸家族（如 Qwen3 / Gemma 4）保留精炼尺寸标记 */
+  function buildShortNameMap(models) {
+    var baseCounts = Object.create(null);
+    for (var i = 0; i < models.length; i++) {
+      var raw = String(models[i].name || models[i].key || '').trim();
+      var base = raw.replace(/\s*\([^)]*\)\s*$/, '').trim() || raw;
+      baseCounts[base] = (baseCounts[base] || 0) + 1;
+    }
+
+    var map = Object.create(null);
+    for (var j = 0; j < models.length; j++) {
+      var m = models[j];
+      var full = cleanPlainText(m.name || m.key || '');
+      var parenMatch = full.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      if (parenMatch) {
+        var b = parenMatch[1].trim();
+        var inner = parenMatch[2].trim();
+        if (baseCounts[b] > 1) {
+          var compactSize = inner.split('-')[0].trim();
+          map[m.key] = b + ' ' + (compactSize || inner);
+        } else {
+          map[m.key] = b;
+        }
+      } else {
+        map[m.key] = full;
+      }
+    }
+    return map;
+  }
+
+  function matchVendor(model, vendorId) {
+    if (!vendorId || vendorId === 'all') return true;
+    var co = String(model.company || '');
+    var combo = co + ' ' + String(model.name || '') + ' ' + String(model.key || '');
+    if (vendorId === 'deepseek') return /deepseek/i.test(combo);
+    if (vendorId === 'qwen') return /alibaba|qwen|通义/i.test(combo);
+    if (vendorId === 'openai') return /openai/i.test(co);
+    if (vendorId === 'anthropic') return /anthropic/i.test(co);
+    if (vendorId === 'google') return /google/i.test(co);
+    if (vendorId === 'meta') return /meta/i.test(co);
+    if (vendorId === 'zhipu') return /z\.ai|zhipu|智谱|\bglm/i.test(combo);
+    return true;
+  }
+
+  function buildSearchHaystack(model) {
+    var co = String(model.company || '').toLowerCase();
+    var aliases = [];
+    if (co.indexOf('alibaba') !== -1 || /qwen/i.test(model.name || '')) aliases.push('阿里 通义 千问 qwen');
+    if (co.indexOf('z.ai') !== -1 || /glm/i.test(model.name || '')) aliases.push('智谱 zhipu glm');
+    if (co.indexOf('deepseek') !== -1) aliases.push('深度求索 deepseek');
+    if (co.indexOf('moonshot') !== -1 || /kimi/i.test(model.name || '')) aliases.push('月之暗面 kimi');
+    if (co.indexOf('google') !== -1) aliases.push('谷歌 google gemini gemma');
+    if (co.indexOf('anthropic') !== -1) aliases.push('claude anthropic');
+    if (co.indexOf('openai') !== -1) aliases.push('openai gpt');
+    if (co.indexOf('meta') !== -1) aliases.push('meta llama');
+    if (isClosedModel(model)) aliases.push('闭源 api 未公开 proprietary');
+    else aliases.push('开源 open weight');
+    if (model.isMoE) aliases.push('moe 稀疏专家');
+
+    return [
+      model.name,
+      model.key,
+      model.company,
+      model.date,
+      model.attention,
+      model.layerMix,
+      model.decoder,
+      model.decoderZh,
+      model.total,
+      model.active,
+      model.context,
+      model.kv,
+      model.summary,
+      aliases.join(' ')
+    ].join(' ').toLowerCase();
+  }
+
+  function sortNewestFirst(models) {
+    return models.slice().sort(function (a, b) {
+      var da = String(a.date || '');
+      var db = String(b.date || '');
+      if (da !== db) return db.localeCompare(da);
+      var pa = isClosedModel(a) ? 1 : 0;
+      var pb = isClosedModel(b) ? 1 : 0;
+      if (pa !== pb) return pa - pb;
+      var tb = (Number(b.totalB) || 0) - (Number(a.totalB) || 0);
+      if (tb !== 0) return tb;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }
+
+  /* 电脑端深挖接力队列封装（优先走 window.SQX_DESK_QUEUE，带独立本地兜底） */
+  function readFallbackDeskQueue() {
+    try {
+      var raw = root.localStorage && root.localStorage.getItem(DESK_STORAGE_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeFallbackDeskQueue(list) {
+    try {
+      if (root.localStorage) {
+        root.localStorage.setItem(DESK_STORAGE_KEY, JSON.stringify(list));
+      }
+    } catch (_) {}
+  }
+
+  function getDeskItemId(model) {
+    return 'model:' + String((model && model.key) || '');
+  }
+
+  function isModelInDeskQueue(model) {
+    if (!model || !model.key) return false;
+    var prefixedId = getDeskItemId(model);
+    try {
+      var dq = root.SQX_DESK_QUEUE;
+      if (dq && typeof dq.has === 'function') {
+        return Boolean(dq.has(prefixedId) || dq.has(model.key));
+      }
+    } catch (_) {}
+    var list = readFallbackDeskQueue();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && (list[i].id === prefixedId || list[i].id === model.key || list[i].modelKey === model.key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function toggleModelInDeskQueue(model, shortName, onDeskQueueChange) {
+    if (!model || !model.key) return false;
+    var prefixedId = getDeskItemId(model);
+    var payload = {
+      id: prefixedId,
+      kind: 'model',
+      title: shortName || cleanPlainText(model.name || model.key),
+      meta: [
+        cleanPlainText(model.company || ''),
+        formatParamSpec(model),
+        isClosedModel(model) ? formatContextCell(model) + ' 窗' : shortAttnTag(model)
+      ].filter(Boolean).join(' · '),
+      modelKey: model.key
+    };
+
+    var nowSaved = false;
+    var usedExternal = false;
+    try {
+      var dq = root.SQX_DESK_QUEUE;
+      if (dq && typeof dq.toggle === 'function') {
+        usedExternal = true;
+        if (typeof dq.has === 'function' && !dq.has(prefixedId) && dq.has(model.key)) {
+          payload.id = model.key;
+        }
+        dq.toggle(payload);
+        nowSaved = typeof dq.has === 'function'
+          ? Boolean(dq.has(prefixedId) || dq.has(model.key))
+          : !isModelInDeskQueue(model);
+      }
+    } catch (_) {
+      usedExternal = false;
+    }
+
+    if (!usedExternal) {
+      var list = readFallbackDeskQueue();
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && (list[i].id === prefixedId || list[i].id === model.key || list[i].modelKey === model.key)) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx !== -1) {
+        list.splice(idx, 1);
+        nowSaved = false;
+      } else {
+        payload.addedAt = Date.now();
+        list.unshift(payload);
+        nowSaved = true;
+      }
+      writeFallbackDeskQueue(list);
+    }
+
+    if (typeof onDeskQueueChange === 'function') {
+      try { onDeskQueueChange(); } catch (_) {}
+    }
+    return nowSaved;
+  }
+
+  /* 从 estimateVram 的 gpus 列表中精确提取 RTX 4090 / A100 80G / H200 141G 三卡适配数据 */
+  function pickPocketGpus(est) {
+    var list = (est && Array.isArray(est.gpus)) ? est.gpus : [];
+    var targets = [
+      { label: 'RTX 4090',  match: /4090/i, fallbackIdx: 0 },
+      { label: 'A100 80G',  match: /A100/i, fallbackIdx: 1 },
+      { label: 'H200 141G', match: /H200/i, fallbackIdx: 3 }
+    ];
+    var out = [];
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      var found = null;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j] && t.match.test(String(list[j].name || ''))) {
+          found = list[j];
+          break;
+        }
+      }
+      if (!found && list[t.fallbackIdx]) found = list[t.fallbackIdx];
+      if (found) {
+        out.push({
+          label: t.label,
+          minCards: Number(found.minCards) || 0,
+          tokPerSec: Number(found.tokPerSec) || 0
+        });
+      }
+    }
+    return out;
+  }
+
+  function formatGiB(val) {
+    var n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return '—';
+    return (n >= 1000 ? n.toFixed(0) : n.toFixed(1)) + ' GiB';
+  }
+
   function mount(hostEl, options) {
-    if (!hostEl) return { destroy: function () {} };
+    if (!hostEl) {
+      return { destroy: function () {}, openModel: function () {} };
+    }
+    if (typeof hostEl._sqxPocketAtlasDestroy === 'function') {
+      try { hostEl._sqxPocketAtlasDestroy(); } catch (_) {}
+    }
+
     var opts = options || {};
-    var onOpenLab = typeof opts.onOpenLab === 'function' ? opts.onOpenLab : null;
+    var onDeskQueueChange = typeof opts.onDeskQueueChange === 'function' ? opts.onDeskQueueChange : null;
     var dataApi = root.SQX_NATIVE_DATA;
 
     var rawModels = (dataApi && typeof dataApi.getModels === 'function')
-      ? dataApi.getModels()
+      ? (dataApi.getModels() || [])
       : [];
+    var allModels = sortNewestFirst(rawModels);
     var flagships = (dataApi && typeof dataApi.getFlagshipModels === 'function')
-      ? dataApi.getFlagshipModels()
-      : rawModels.slice(0, 6);
-    if (!flagships.length && rawModels.length) flagships = rawModels.slice(0, 6);
+      ? (dataApi.getFlagshipModels() || []).slice(0, 6)
+      : allModels.slice(0, 6);
+    if (!flagships.length && allModels.length) flagships = allModels.slice(0, 6);
 
-    var flagshipKeySet = Object.create(null);
-    for (var fi = 0; fi < flagships.length; fi++) {
-      if (flagships[fi] && flagships[fi].key) flagshipKeySet[flagships[fi].key] = true;
+    var shortNameByKey = buildShortNameMap(allModels);
+    var modelByKey = Object.create(null);
+    var modelByLowerKey = Object.create(null);
+    var searchByKey = Object.create(null);
+
+    for (var i = 0; i < allModels.length; i++) {
+      var item = allModels[i];
+      if (!item || !item.key) continue;
+      modelByKey[item.key] = item;
+      modelByLowerKey[item.key.toLowerCase()] = item;
+      searchByKey[item.key] = buildSearchHaystack(item);
     }
-    var allModels = sortModelsForCatalog(rawModels, flagships);
 
-    var initialModel = (opts.initialModelKey && dataApi && typeof dataApi.getModelByKey === 'function')
-      ? dataApi.getModelByKey(opts.initialModelKey)
-      : (flagships[0] || allModels[0] || null);
+    function getShortName(model) {
+      if (!model) return '';
+      return shortNameByKey[model.key] || cleanPlainText(model.name || model.key);
+    }
+
+    function resolveModel(key) {
+      var raw = String(key || '').trim();
+      if (!raw) return flagships[0] || allModels[0] || null;
+      if (modelByKey[raw]) return modelByKey[raw];
+      var lower = raw.toLowerCase();
+      if (modelByLowerKey[lower]) return modelByLowerKey[lower];
+      var slug = lower.replace(/[^a-z0-9]+/g, '');
+      for (var k = 0; k < allModels.length; k++) {
+        var mk = allModels[k].key.toLowerCase().replace(/[^a-z0-9]+/g, '');
+        if (mk === slug) return allModels[k];
+      }
+      for (var s = 0; s < allModels.length; s++) {
+        var hay = (allModels[s].key + ' ' + allModels[s].name).toLowerCase();
+        if (hay.indexOf(lower) !== -1) return allModels[s];
+      }
+      if (dataApi && typeof dataApi.getModelByKey === 'function') {
+        try {
+          var fallback = dataApi.getModelByKey(raw);
+          if (fallback) return fallback;
+        } catch (_) {}
+      }
+      return flagships[0] || allModels[0] || null;
+    }
 
     var state = {
-      model: initialModel,
-      blockId: 'attn',
-      detentIdx: 0,
-      sheetProgress: 0,
-      pickerOpen: false,
-      pickerQuery: '',
-      pickerMech: 'all',
+      query: '',
+      vendor: 'all',
+      expandedAll: false,
+      sheetOpen: false,
+      sheetModel: null,
+      weightBits: 8,
+      contextTokens: 32768,
       compareOpen: false,
-      compareKey: null
+      comparePeerKey: null
     };
 
     var destroyed = false;
-    var sheetCtrl = null;
-    var scrubCtrl = null;
-    var activeSprings = [];
-    var depthSpring = null;
-    var hasNativeProgress = false;
-    var resizeObs = null;
-    var catalogCloseTimer = null;
-    var suppressBlockClickUntil = 0;
+    var closeTimer = null;
+    var openRaf = null;
+    var hostWasActive = hostEl.classList.contains('is-active');
+    var paneObserver = null;
 
-    function getComparePool() {
-      var curKey = state.model && state.model.key;
-      var pool = [];
-      for (var i = 0; i < flagships.length; i++) {
-        if (flagships[i] && flagships[i].key !== curKey) pool.push(flagships[i]);
-      }
-      if (!pool.length) {
-        for (var j = 0; j < allModels.length && pool.length < 6; j++) {
-          if (allModels[j] && allModels[j].key !== curKey) pool.push(allModels[j]);
-        }
-      }
-      return pool;
+    var totalCount = allModels.length || 154;
+    var vendorHtml = '';
+    for (var v = 0; v < VENDORS.length; v++) {
+      var vd = VENDORS[v];
+      var isOn = vd.id === state.vendor;
+      vendorHtml +=
+        '<button type="button" class="sqx-m2-pk-vchip' + (isOn ? ' is-active' : '') + '" ' +
+        'data-vendor="' + esc(vd.id) + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+        esc(vd.label) + '</button>';
     }
 
-    function getComparePeer() {
-      var pool = getComparePool();
-      if (!pool.length) return null;
-      if (state.compareKey && state.model && state.compareKey !== state.model.key) {
-        for (var i = 0; i < pool.length; i++) {
-          if (pool[i].key === state.compareKey) return pool[i];
-        }
-      }
-      state.compareKey = pool[0].key;
-      return pool[0];
-    }
-
-    function cycleComparePeer() {
-      var pool = getComparePool();
-      if (!pool.length) return;
-      var idx = 0;
-      for (var i = 0; i < pool.length; i++) {
-        if (pool[i].key === state.compareKey) {
-          idx = (i + 1) % pool.length;
-          break;
-        }
-      }
-      state.compareKey = pool[idx].key;
-    }
-
-    function stopSprings() {
-      for (var i = 0; i < activeSprings.length; i++) {
-        try { activeSprings[i].stop(); } catch (_) {}
-      }
-      activeSprings.length = 0;
-    }
-
-    function getCurrentBlocks() {
-      return normalizeBlocks(state.model);
-    }
-
-    function getActiveBlock() {
-      var blocks = getCurrentBlocks();
-      for (var i = 0; i < blocks.length; i++) {
-        if (blocks[i].id === state.blockId) return blocks[i];
-      }
-      return blocks[1] || blocks[0];
-    }
-
-    function getBlockIndex(blockId) {
-      var blocks = getCurrentBlocks();
-      for (var i = 0; i < blocks.length; i++) {
-        if (blocks[i].id === blockId) return i;
-      }
-      return 0;
-    }
-
-    /* 渲染外层固定骨架：旗舰轮播贴顶 + 单行摘要与全高原生 154 模型浮层抽屉 + Vaul 景深三档抽屉 */
     hostEl.innerHTML =
-      '<div class="sqx-ma-root" style="--ma-co:' + esc((state.model && state.model.companyHex) || '#0071e3') + '">' +
-        '<div class="sqx-ma-stage-wrap">' +
-          '<header class="sqx-ma-top">' +
-            '<div class="sqx-ma-carousel" role="listbox" aria-label="代表开源大模型"></div>' +
-            '<div class="sqx-ma-summary-bar">' +
-              '<div class="sqx-ma-summary-info"></div>' +
-              '<button type="button" class="sqx-ma-all-pill" data-action="toggle-picker" aria-expanded="false">' +
-                '<span class="sqx-ma-all-pill-label">全部 ' + (allModels.length || 154) + ' 台</span>' +
-                '<span class="sqx-ma-all-pill-caret" aria-hidden="true">▾</span>' +
-              '</button>' +
-            '</div>' +
-          '</header>' +
-          '<div class="sqx-ma-canvas">' +
-            '<div class="sqx-ma-spine" role="list" aria-label="可剥离五层架构脊柱"></div>' +
+      '<div class="sqx-m2-pk-root">' +
+        '<header class="sqx-m2-pk-head">' +
+          '<div class="sqx-m2-pk-search">' +
+            '<svg class="sqx-m2-pk-search-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<circle cx="8" cy="8" r="5.2"/>' +
+              '<path d="m12 12 3.8 3.8"/>' +
+            '</svg>' +
+            '<input type="search" class="sqx-m2-pk-search-input" ' +
+              'placeholder="搜索 ' + totalCount + ' 台模型，如 DeepSeek / MLA / Qwen3" ' +
+              'aria-label="搜索模型规格" autocomplete="off" spellcheck="false" />' +
+            '<button type="button" class="sqx-m2-pk-search-clear" data-pk-action="clear-search" aria-label="清空搜索" hidden>×</button>' +
           '</div>' +
-        '</div>' +
-        '<div class="sqx-ma-sheet-scrim" aria-hidden="true"></div>' +
-        '<section class="sqx-ma-sheet" data-detent="0" aria-label="层解剖详情抽屉">' +
-          '<div class="sqx-ma-sheet-handle" role="button" tabindex="0" aria-label="拖拽或轻触切换抽屉高度">' +
-            '<div class="sqx-ma-grabber-row">' +
-              '<span class="sqx-ma-grabber" aria-hidden="true"></span>' +
-              '<span class="sqx-ma-detent-dots" aria-hidden="true">' +
-                '<span class="sqx-ma-detent-dot is-active" data-dot="0"></span>' +
-                '<span class="sqx-ma-detent-dot" data-dot="1"></span>' +
-                '<span class="sqx-ma-detent-dot" data-dot="2"></span>' +
-              '</span>' +
-            '</div>' +
-            '<div class="sqx-ma-sheet-head"></div>' +
-          '</div>' +
-          '<div class="sqx-ma-sheet-body"></div>' +
-        '</section>' +
-        '<aside class="sqx-ma-catalog-overlay" aria-label="全部模型目录" hidden>' +
-          '<div class="sqx-ma-catalog-panel">' +
-            '<div class="sqx-ma-catalog-head">' +
-              '<div class="sqx-ma-catalog-title-wrap">' +
-                '<h3 class="sqx-ma-catalog-title">全部模型目录</h3>' +
-                '<span class="sqx-ma-catalog-count font-num">' + (allModels.length || 154) + ' 台</span>' +
-              '</div>' +
-              '<button type="button" class="sqx-ma-catalog-close" data-action="close-picker">关闭</button>' +
-            '</div>' +
-            '<div class="sqx-ma-picker-search-wrap">' +
-              '<svg class="sqx-ma-picker-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-                '<circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.5" />' +
-                '<path d="M10.9 10.9L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />' +
-              '</svg>' +
-              '<input type="search" class="sqx-ma-picker-input" placeholder="搜索模型、厂商或机制（DeepSeek / MLA / Qwen）" autocomplete="off" spellcheck="false">' +
-              '<button type="button" class="sqx-ma-picker-clear" data-action="clear-query" hidden aria-label="清空搜索">×</button>' +
-            '</div>' +
-            '<div class="sqx-ma-picker-filters" role="group" aria-label="架构筛选">' +
-              '<button type="button" class="sqx-ma-fchip is-active" data-mech="all">全部</button>' +
-              '<button type="button" class="sqx-ma-fchip" data-mech="mla">MLA</button>' +
-              '<button type="button" class="sqx-ma-fchip" data-mech="moe">MoE</button>' +
-              '<button type="button" class="sqx-ma-fchip" data-mech="gqa">GQA</button>' +
-              '<button type="button" class="sqx-ma-fchip" data-mech="hybrid">混合/线性</button>' +
-              '<button type="button" class="sqx-ma-fchip" data-mech="dense">稠密</button>' +
-            '</div>' +
-            '<div class="sqx-ma-picker-meta"></div>' +
-            '<div class="sqx-ma-picker-list" role="listbox" aria-label="全部模型筛选结果"></div>' +
-          '</div>' +
-        '</aside>' +
+          '<div class="sqx-m2-pk-vendors" role="group" aria-label="按厂商筛选">' + vendorHtml + '</div>' +
+        '</header>' +
+        '<div class="sqx-m2-pk-scroll" role="region" aria-label="模型规格列表"></div>' +
       '</div>';
 
-    var rootEl = hostEl.querySelector('.sqx-ma-root');
-    var carouselEl = rootEl.querySelector('.sqx-ma-carousel');
-    var summaryInfoEl = rootEl.querySelector('.sqx-ma-summary-info');
-    var canvasEl = rootEl.querySelector('.sqx-ma-canvas');
-    var scrimEl = rootEl.querySelector('.sqx-ma-sheet-scrim');
-    var catalogOverlayEl = rootEl.querySelector('.sqx-ma-catalog-overlay');
-    var pickerInputEl = rootEl.querySelector('.sqx-ma-picker-input');
-    var pickerClearEl = rootEl.querySelector('.sqx-ma-picker-clear');
-    var pickerFiltersEl = rootEl.querySelector('.sqx-ma-picker-filters');
-    var pickerMetaEl = rootEl.querySelector('.sqx-ma-picker-meta');
-    var pickerListEl = rootEl.querySelector('.sqx-ma-picker-list');
-    var allPillEl = rootEl.querySelector('.sqx-ma-all-pill');
-    var spineEl = rootEl.querySelector('.sqx-ma-spine');
-    var sheetEl = rootEl.querySelector('.sqx-ma-sheet');
-    var handleEl = rootEl.querySelector('.sqx-ma-sheet-handle');
-    var sheetHeadEl = rootEl.querySelector('.sqx-ma-sheet-head');
-    var sheetBodyEl = rootEl.querySelector('.sqx-ma-sheet-body');
+    var rootEl = hostEl.querySelector('.sqx-m2-pk-root');
+    var searchInputEl = rootEl.querySelector('.sqx-m2-pk-search-input');
+    var searchClearEl = rootEl.querySelector('.sqx-m2-pk-search-clear');
+    var vendorsEl = rootEl.querySelector('.sqx-m2-pk-vendors');
+    var scrollEl = rootEl.querySelector('.sqx-m2-pk-scroll');
 
-    /* Vaul 风格背景景深连续退让：scale(1 - ratio * 0.035) + 柔化圆角与微压暗幕 */
-    function applySheetDepth(rawProgress) {
-      if (destroyed || !canvasEl) return;
-      var p = typeof rawProgress === 'number'
-        ? rawProgress
-        : (rawProgress && typeof rawProgress.progress === 'number' ? rawProgress.progress : 0);
-      p = Math.max(0, Math.min(1, isFinite(p) ? p : 0));
-      state.sheetProgress = p;
-      var scale = 1 - p * 0.035;
-      var liftY = -(p * 5);
-      canvasEl.style.transform = p > 0.002
-        ? 'translate3d(0,' + liftY.toFixed(2) + 'px,0) scale(' + scale.toFixed(4) + ')'
-        : '';
-      canvasEl.style.borderRadius = p > 0.002 ? (p * 14).toFixed(1) + 'px' : '';
-      canvasEl.style.opacity = (1 - p * 0.14).toFixed(3);
-      if (scrimEl) {
-        scrimEl.style.opacity = (p * 0.12).toFixed(3);
-      }
-      if (sheetEl) {
-        sheetEl.style.setProperty('--ma-depth', p.toFixed(3));
-      }
+    /* 将底部抽屉挂载在全屏手机壳层，避免 Tab 切换 transform 裁切并覆盖底栏（独立测试时自动回退至 rootEl） */
+    var portalHost = (hostEl.closest && hostEl.closest('.sqx-m-shell, .sqx-m2-shell, #mobile-root')) || rootEl;
+    var overlayEl = document.createElement('div');
+    overlayEl.className = 'sqx-m2-pk-overlay';
+    overlayEl.setAttribute('hidden', '');
+    overlayEl.setAttribute('aria-hidden', 'true');
+    overlayEl.innerHTML =
+      '<div class="sqx-m2-pk-backdrop" data-pk-action="close-sheet"></div>' +
+      '<section class="sqx-m2-pk-sheet" role="dialog" aria-modal="true" aria-label="模型口袋档案卡">' +
+        '<div class="sqx-m2-pk-sheet-top">' +
+          '<span class="sqx-m2-pk-grabber" aria-hidden="true"></span>' +
+          '<button type="button" class="sqx-m2-pk-close" data-pk-action="close-sheet" aria-label="关闭口袋档案卡">' +
+            '<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">' +
+              '<path d="M3 3l8 8M11 3l-8 8"/>' +
+            '</svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="sqx-m2-pk-sheet-body"></div>' +
+        '<footer class="sqx-m2-pk-sheet-foot">' +
+          '<button type="button" class="sqx-m2-pk-btn sqx-m2-pk-btn-cmp" data-pk-action="toggle-compare">快比另一台</button>' +
+          '<button type="button" class="sqx-m2-pk-btn sqx-m2-pk-btn-desk" data-pk-action="toggle-desk">加入电脑端深挖</button>' +
+        '</footer>' +
+      '</section>';
+    portalHost.appendChild(overlayEl);
+
+    var sheetEl = overlayEl.querySelector('.sqx-m2-pk-sheet');
+    var sheetTopEl = overlayEl.querySelector('.sqx-m2-pk-sheet-top');
+    var sheetBodyEl = overlayEl.querySelector('.sqx-m2-pk-sheet-body');
+    var cmpFooterBtn = overlayEl.querySelector('.sqx-m2-pk-btn-cmp');
+    var deskFooterBtn = overlayEl.querySelector('.sqx-m2-pk-btn-desk');
+
+    /* ==================== 列表渲染 ==================== */
+    function renderRowHtml(m) {
+      var hex = m.companyHex || '#424245';
+      var closed = isClosedModel(m);
+      var darkCoCls = isDarkCompanyHex(hex) ? ' is-dark-co' : '';
+      return (
+        '<button type="button" class="sqx-m2-pk-row" data-model-key="' + esc(m.key) + '">' +
+          '<span class="sqx-m2-pk-row-l">' +
+            '<span class="sqx-m2-pk-dot' + darkCoCls + '" style="background:' + esc(hex) + '" aria-hidden="true"></span>' +
+            '<span class="sqx-m2-pk-row-text">' +
+              '<span class="sqx-m2-pk-name">' + esc(getShortName(m)) + '</span>' +
+              '<span class="sqx-m2-pk-sub">' + esc(formatSubLine(m)) + '</span>' +
+            '</span>' +
+          '</span>' +
+          '<span class="sqx-m2-pk-row-r">' +
+            '<span class="sqx-m2-pk-spec' + (closed ? ' is-closed' : '') + '">' + esc(formatParamSpec(m)) + '</span>' +
+            '<span class="sqx-m2-pk-kv">' + esc(formatRightSub(m)) + '</span>' +
+          '</span>' +
+        '</button>'
+      );
     }
 
-    function handleSheetProgress(prog) {
-      hasNativeProgress = true;
-      applySheetDepth(prog);
-    }
-
-    function animateDepthFallback(detentIdx) {
-      var minD = SHEET_DETENTS[0] || 0.22;
-      var maxD = SHEET_DETENTS[SHEET_DETENTS.length - 1] || 0.84;
-      var curD = SHEET_DETENTS[detentIdx] || minD;
-      var targetP = Math.max(0, Math.min(1, (curD - minD) / Math.max(0.01, maxD - minD)));
-      if (root.SQX_SPRING && typeof root.SQX_SPRING.createSpring === 'function') {
-        if (!depthSpring) {
-          depthSpring = root.SQX_SPRING.createSpring({
-            value: state.sheetProgress,
-            stiffness: 290,
-            damping: 30,
-            mass: 1,
-            onUpdate: function (v) {
-              if (!destroyed && !hasNativeProgress) applySheetDepth(v);
+    function getFilteredModels() {
+      var q = state.query.trim().toLowerCase();
+      var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      var vendor = state.vendor;
+      var out = [];
+      for (var i = 0; i < allModels.length; i++) {
+        var m = allModels[i];
+        if (!matchVendor(m, vendor)) continue;
+        if (tokens.length) {
+          var hay = searchByKey[m.key] || '';
+          var ok = true;
+          for (var t = 0; t < tokens.length; t++) {
+            if (hay.indexOf(tokens[t]) === -1) {
+              ok = false;
+              break;
             }
-          });
+          }
+          if (!ok) continue;
         }
-        depthSpring.setTarget(targetP);
-      } else {
-        applySheetDepth(targetP);
+        out.push(m);
       }
+      return out;
     }
 
-    function syncSheetVisibleHeight() {
-      if (destroyed || !rootEl || !sheetEl) return;
-      var rootH = rootEl.clientHeight || 680;
-      var ratio = SHEET_DETENTS[state.detentIdx] || 0.22;
-      var hiddenH = Math.max(0, Math.round(rootH * (1 - ratio)));
-      sheetEl.style.setProperty('--ma-sheet-hidden-h', hiddenH + 'px');
-      sheetEl.setAttribute('data-detent', String(state.detentIdx));
-      var dots = handleEl.querySelectorAll('.sqx-ma-detent-dot');
-      for (var i = 0; i < dots.length; i++) {
-        dots[i].classList.toggle('is-active', i === state.detentIdx);
+    function renderList() {
+      if (destroyed || !scrollEl) return;
+      var q = state.query.trim();
+      var isDefaultView = !q && state.vendor === 'all';
+
+      if (searchClearEl) searchClearEl.hidden = q.length === 0;
+
+      if (isDefaultView) {
+        var flagHtml = '';
+        for (var f = 0; f < flagships.length; f++) {
+          flagHtml += renderRowHtml(flagships[f]);
+        }
+
+        var visibleLimit = state.expandedAll ? allModels.length : Math.min(INITIAL_ALL_LIMIT, allModels.length);
+        var allHtml = '';
+        for (var a = 0; a < visibleLimit; a++) {
+          allHtml += renderRowHtml(allModels[a]);
+        }
+        var remaining = allModels.length - visibleLimit;
+
+        scrollEl.innerHTML =
+          '<div class="sqx-m2-pk-sec-head">' +
+            '<span>常用旗舰</span>' +
+            '<span class="sqx-m2-pk-sec-sub">' + flagships.length + ' 台代表架构</span>' +
+          '</div>' +
+          '<div class="sqx-m2-pk-list" role="list" aria-label="常用旗舰模型">' + flagHtml + '</div>' +
+          '<div class="sqx-m2-pk-sec-head">' +
+            '<span>全部模型 · ' + allModels.length + '</span>' +
+            '<span class="sqx-m2-pk-sec-sub">按发布时间倒序</span>' +
+          '</div>' +
+          '<div class="sqx-m2-pk-list" role="list" aria-label="全部模型列表">' + allHtml + '</div>' +
+          (remaining > 0
+            ? '<div class="sqx-m2-pk-more-wrap">' +
+                '<button type="button" class="sqx-m2-pk-more-btn" data-pk-action="expand-all">展开其余 ' + remaining + ' 台模型</button>' +
+              '</div>'
+            : '');
+        return;
       }
-    }
 
-    function handleDetentChange(nextIdx) {
-      var clamped = Math.max(0, Math.min(SHEET_DETENTS.length - 1, Number(nextIdx) || 0));
-      state.detentIdx = clamped;
-      syncSheetVisibleHeight();
-      if (!hasNativeProgress) animateDepthFallback(clamped);
-    }
-
-    function renderCarousel() {
-      var items = flagships.slice();
-      var activeKey = state.model && state.model.key;
-      var inFlagships = false;
-      for (var i = 0; i < items.length; i++) {
-        if (items[i] && items[i].key === activeKey) {
-          inFlagships = true;
+      var matched = getFilteredModels();
+      var activeVendorLabel = '';
+      for (var vi = 0; vi < VENDORS.length; vi++) {
+        if (VENDORS[vi].id === state.vendor) {
+          activeVendorLabel = VENDORS[vi].label;
           break;
         }
       }
-      if (!inFlagships && state.model) {
-        items.unshift(state.model);
-      }
 
-      var html = '';
-      for (var j = 0; j < items.length; j++) {
-        var m = items[j];
-        if (!m) continue;
-        var isActive = m.key === activeKey;
-        var hex = m.companyHex || '#0071e3';
-        html +=
-          '<button type="button" class="sqx-ma-chip' + (isActive ? ' is-active' : '') + '" ' +
-            'role="option" aria-selected="' + (isActive ? 'true' : 'false') + '" ' +
-            'data-model-key="' + esc(m.key) + '" style="--chip-co:' + esc(hex) + '">' +
-            '<span class="sqx-ma-chip-top">' +
-              '<span class="sqx-ma-dot" style="background:' + esc(hex) + '"></span>' +
-              '<span class="sqx-ma-chip-name">' + esc(shortDisplayName(m.name)) + '</span>' +
-            '</span>' +
-            '<span class="sqx-ma-chip-spec font-num">' + esc(formatModelSpec(m)) + '</span>' +
-          '</button>';
-      }
-
-      html +=
-        '<button type="button" class="sqx-ma-chip sqx-ma-chip--more" data-action="toggle-picker">' +
-          '<span class="sqx-ma-chip-top">' +
-            '<span class="sqx-ma-chip-name">全部 ' + (allModels.length || 154) + ' 台</span>' +
-          '</span>' +
-          '<span class="sqx-ma-chip-spec">按厂商 / 机制速检 ▾</span>' +
-        '</button>';
-
-      carouselEl.innerHTML = html;
-    }
-
-    function renderPickerList() {
-      var q = state.pickerQuery.trim();
-      var mech = state.pickerMech;
-      var matched = [];
-      for (var i = 0; i < allModels.length; i++) {
-        if (matchFilter(allModels[i], q, mech)) matched.push(allModels[i]);
-      }
-
-      pickerMetaEl.textContent = '旗舰与最新优先 · 共 ' + matched.length + ' / ' + allModels.length + ' 台架构';
       if (!matched.length) {
-        pickerListEl.innerHTML = '<div class="sqx-ma-picker-empty">未找到匹配架构，请尝试清空筛选词</div>';
+        scrollEl.innerHTML =
+          '<div class="sqx-m2-pk-empty">' +
+            '<div class="sqx-m2-pk-empty-title">未找到匹配模型</div>' +
+            '<div class="sqx-m2-pk-empty-sub">试试搜索 DeepSeek、Qwen3、MLA、MoE 或切换厂商筛选</div>' +
+            '<button type="button" class="sqx-m2-pk-empty-btn" data-pk-action="reset-filters">重置筛选</button>' +
+          '</div>';
         return;
       }
 
-      var activeKey = state.model && state.model.key;
-      var html = '';
-      for (var j = 0; j < matched.length; j++) {
-        var m = matched[j];
-        var isSel = m.key === activeKey;
-        var isFlag = !!flagshipKeySet[m.key];
-        var hex = m.companyHex || '#0071e3';
-        var ym = formatYearMonth(m.date);
-        html +=
-          '<button type="button" class="sqx-ma-pick-row' + (isSel ? ' is-active' : '') + '" data-pick-key="' + esc(m.key) + '">' +
-            '<span class="sqx-ma-dot" style="background:' + esc(hex) + '"></span>' +
-            '<span class="sqx-ma-pick-main">' +
-              '<span class="sqx-ma-pick-title-line">' +
-                '<span class="sqx-ma-pick-name">' + esc(m.name) + '</span>' +
-                (isFlag ? '<span class="sqx-ma-pick-flag">旗舰</span>' : '') +
-              '</span>' +
-              '<span class="sqx-ma-pick-sub font-num">' + esc(m.company || '') + ' · ' + esc(formatModelSpec(m)) + (ym ? ' · ' + esc(ym) : '') + '</span>' +
-            '</span>' +
-            '<span class="sqx-ma-pick-kv font-num">' + esc(m.kv || '—') + '</span>' +
-          '</button>';
+      var rowsHtml = '';
+      for (var r = 0; r < matched.length; r++) {
+        rowsHtml += renderRowHtml(matched[r]);
       }
-      pickerListEl.innerHTML = html;
-    }
 
-    function setPickerOpen(open) {
-      var nextOpen = !!open;
-      state.pickerOpen = nextOpen;
-      if (catalogCloseTimer) {
-        clearTimeout(catalogCloseTimer);
-        catalogCloseTimer = null;
-      }
-      allPillEl.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-      allPillEl.classList.toggle('is-open', nextOpen);
-      var caret = allPillEl.querySelector('.sqx-ma-all-pill-caret');
-      if (caret) caret.textContent = nextOpen ? '▴' : '▾';
+      var headTitle = q
+        ? ('匹配结果 · ' + matched.length)
+        : (activeVendorLabel + ' · ' + matched.length);
 
-      if (nextOpen) {
-        if (hostEl) {
-          hostEl.scrollTop = 0;
-          hostEl.style.overflow = 'hidden';
-        }
-        if (hostEl && hostEl.parentElement) hostEl.parentElement.scrollTop = 0;
-        renderPickerList();
-        catalogOverlayEl.hidden = false;
-        /* 强制下一帧触发过渡动画 */
-        void catalogOverlayEl.offsetHeight;
-        rootEl.classList.add('is-catalog-open');
-        pickerListEl.scrollTop = 0;
-      } else {
-        rootEl.classList.remove('is-catalog-open');
-        catalogCloseTimer = setTimeout(function () {
-          if (!destroyed && !state.pickerOpen) {
-            catalogOverlayEl.hidden = true;
-          }
-        }, 260);
-      }
-    }
-
-    function renderRibbon() {
-      var m = state.model;
-      if (!m) {
-        summaryInfoEl.innerHTML = '';
-        return;
-      }
-      var hex = m.companyHex || '#0071e3';
-      rootEl.style.setProperty('--ma-co', hex);
-      var layerPart = m.layerMix || m.decoderZh || '';
-      var kvPart = m.kv ? ('KV ' + m.kv) : '';
-      summaryInfoEl.innerHTML =
-        '<span class="sqx-ma-dot" style="background:' + esc(hex) + '"></span>' +
-        '<span class="sqx-ma-sum-co">' + esc(m.company || 'Lab') + '</span>' +
-        (layerPart ? '<span class="sqx-ma-meta-sep" aria-hidden="true">·</span><span class="sqx-ma-sum-mix font-num">' + esc(layerPart) + '</span>' : '') +
-        (kvPart ? '<span class="sqx-ma-meta-sep" aria-hidden="true">·</span><span class="sqx-ma-sum-kv font-num">' + esc(kvPart) + '</span>' : '');
-    }
-
-    function renderSpine(bounceBlockId) {
-      var blocks = getCurrentBlocks();
-      var activeIdx = getBlockIndex(state.blockId);
-
-      var html =
-        '<div class="sqx-ma-io-pill sqx-ma-io-pill--in font-mono">' +
-          '<span class="sqx-ma-io-dot" aria-hidden="true"></span>' +
-          esc(CONDUIT_LABELS.top) +
+      scrollEl.innerHTML =
+        '<div class="sqx-m2-pk-sec-head">' +
+          '<span>' + esc(headTitle) + '</span>' +
+          '<button type="button" class="sqx-m2-pk-sec-reset" data-pk-action="reset-filters">查看全部</button>' +
         '</div>' +
-        buildConduitSvg('top', '', activeIdx === 0);
+        '<div class="sqx-m2-pk-list" role="list" aria-label="筛选结果">' + rowsHtml + '</div>';
+    }
 
-      for (var i = 0; i < blocks.length; i++) {
-        var b = blocks[i];
-        var isPeeled = b.id === state.blockId;
-        var share = Math.max(0, Math.min(100, Number(b.vramSharePct) || 0));
-        var stepNo = '0' + (i + 1);
-        html +=
-          '<button type="button" class="sqx-ma-block' + (isPeeled ? ' is-peeled' : '') + '" ' +
-            'role="listitem" data-block-id="' + esc(b.id) + '" aria-pressed="' + (isPeeled ? 'true' : 'false') + '">' +
-            '<span class="sqx-ma-block-rail" aria-hidden="true"></span>' +
-            '<div class="sqx-ma-block-main">' +
-              '<div class="sqx-ma-block-row1">' +
-                '<span class="sqx-ma-block-step font-mono">' + esc(b.tag || (stepNo + ' ' + String(b.id || '').toUpperCase())) + '</span>' +
-                '<span class="sqx-ma-mech-pill">' + esc(b.mechanism || '') + '</span>' +
-              '</div>' +
-              '<div class="sqx-ma-block-row2">' +
-                '<span class="sqx-ma-block-name">' + esc(b.name || '') + '</span>' +
-                '<span class="sqx-ma-share-wrap font-num">' +
-                  '<span class="sqx-ma-share-val">' + share + '%</span>' +
-                  '<span class="sqx-ma-share-track" aria-hidden="true">' +
-                    '<span class="sqx-ma-share-fill" style="width:' + Math.max(4, share) + '%"></span>' +
-                  '</span>' +
-                '</span>' +
-              '</div>' +
-              '<div class="sqx-ma-block-peel">' +
-                '<span class="sqx-ma-peel-tensor font-mono">' + renderMath(b.tensorHint || '') + '</span>' +
-                '<span class="sqx-ma-peel-cue">已剥离</span>' +
-              '</div>' +
+    /* ==================== 口袋档案卡：显卡速算与双模型快比 ==================== */
+    function estimateSafe(modelKey, weightBits, contextTokens) {
+      if (!dataApi || typeof dataApi.estimateVram !== 'function') return null;
+      try {
+        return dataApi.estimateVram(modelKey, {
+          weightBits: weightBits,
+          kvBits: 16,
+          contextTokens: contextTokens,
+          batchSize: 1
+        });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function getPeerModels(currentModel) {
+      var curKey = currentModel && currentModel.key;
+      var out = [];
+      var seen = Object.create(null);
+      if (curKey) seen[curKey] = true;
+
+      for (var i = 0; i < PREFERRED_PEER_KEYS.length && out.length < 5; i++) {
+        var pm = modelByKey[PREFERRED_PEER_KEYS[i]];
+        if (pm && !seen[pm.key]) {
+          out.push(pm);
+          seen[pm.key] = true;
+        }
+      }
+      for (var j = 0; j < flagships.length && out.length < 5; j++) {
+        if (flagships[j] && !seen[flagships[j].key]) {
+          out.push(flagships[j]);
+          seen[flagships[j].key] = true;
+        }
+      }
+      for (var k = 0; k < allModels.length && out.length < 5; k++) {
+        if (allModels[k] && !isClosedModel(allModels[k]) && !seen[allModels[k].key]) {
+          out.push(allModels[k]);
+          seen[allModels[k].key] = true;
+        }
+      }
+      return out;
+    }
+
+    function resolveActivePeer(currentModel) {
+      var peers = getPeerModels(currentModel);
+      if (!peers.length) return { peers: [], active: null };
+      for (var i = 0; i < peers.length; i++) {
+        if (peers[i].key === state.comparePeerKey) {
+          return { peers: peers, active: peers[i] };
+        }
+      }
+      state.comparePeerKey = peers[0].key;
+      return { peers: peers, active: peers[0] };
+    }
+
+    function buildGpuSectionInner(model) {
+      var closed = isClosedModel(model);
+      var est = closed ? null : estimateSafe(model.key, state.weightBits, state.contextTokens);
+      var undisclosed = closed || !est || est.undisclosed || !(est.totalGiB > 0);
+
+      if (undisclosed) {
+        return (
+          '<div class="sqx-m2-pk-gpu-head">' +
+            '<div class="sqx-m2-pk-gpu-title-wrap">' +
+              '<span class="sqx-m2-pk-gpu-title">部署速算</span>' +
             '</div>' +
-          '</button>';
-
-        if (i < blocks.length - 1) {
-          var nextId = blocks[i + 1].id;
-          var key = b.id + '-' + nextId;
-          var lit = (i === activeIdx || i + 1 === activeIdx);
-          html += buildConduitSvg(key, CONDUIT_LABELS[key] || '', lit);
-        }
+            '<span class="sqx-m2-pk-vram-total is-closed">API 托管</span>' +
+          '</div>' +
+          '<div class="sqx-m2-pk-closed-box">' +
+            '<div>闭源参数未公开，支持通过 API 调用</div>' +
+            '<div class="sqx-m2-pk-closed-sub">官方未披露完整权重与 KV 头配置，不作虚构显存估算。</div>' +
+          '</div>'
+        );
       }
 
-      html +=
-        buildConduitSvg('bottom', '', activeIdx === blocks.length - 1) +
-        '<div class="sqx-ma-io-pill sqx-ma-io-pill--out font-mono">' +
-          '<span class="sqx-ma-io-dot" aria-hidden="true"></span>' +
-          esc(CONDUIT_LABELS.bottom) +
-        '</div>';
-
-      spineEl.innerHTML = html;
-
-      /* 对刚点击剥离的层施加物理弹簧微回弹 */
-      if (bounceBlockId) {
-        var targetCard = spineEl.querySelector('[data-block-id="' + bounceBlockId + '"]');
-        if (targetCard) {
-          stopSprings();
-          if (root.SQX_SPRING && typeof root.SQX_SPRING.createSpring === 'function') {
-            var sp = root.SQX_SPRING.createSpring({
-              value: 0.965,
-              stiffness: 420,
-              damping: 20,
-              mass: 0.9,
-              onUpdate: function (v) {
-                if (destroyed) return;
-                targetCard.style.transform = 'scale(' + v.toFixed(4) + ')';
-              },
-              onRest: function () {
-                if (!destroyed) targetCard.style.transform = '';
-              }
-            });
-            sp.impulse(0.9);
-            sp.setTarget(1);
-            activeSprings.push(sp);
-          }
-        }
+      var precBtns = '';
+      for (var p = 0; p < PRECISION_OPTIONS.length; p++) {
+        var po = PRECISION_OPTIONS[p];
+        var pOn = state.weightBits === po.bits;
+        precBtns +=
+          '<button type="button" class="sqx-m2-pk-seg-btn' + (pOn ? ' is-active' : '') + '" ' +
+          'data-pk-bits="' + po.bits + '" aria-pressed="' + (pOn ? 'true' : 'false') + '">' +
+          esc(po.label) + '</button>';
       }
-    }
 
-    /* 纵滑扫弦零 DOM 重建原地高亮：60fps 实时点亮层与上下游丝弦通路且绝不打断指针追踪 */
-    function highlightBlockInPlace(blockId, isScrubbing) {
-      var blocks = getCurrentBlocks();
-      var activeIdx = getBlockIndex(blockId);
-      var blockNodes = spineEl.querySelectorAll('.sqx-ma-block');
-      for (var i = 0; i < blockNodes.length; i++) {
-        var bId = blockNodes[i].getAttribute('data-block-id');
-        var isPeeled = bId === blockId;
-        blockNodes[i].classList.toggle('is-peeled', isPeeled);
-        blockNodes[i].classList.toggle('is-scrub-focus', !!(isScrubbing && isPeeled));
-        blockNodes[i].setAttribute('aria-pressed', isPeeled ? 'true' : 'false');
+      var ctxBtns = '';
+      for (var c = 0; c < CONTEXT_OPTIONS.length; c++) {
+        var co = CONTEXT_OPTIONS[c];
+        var cOn = state.contextTokens === co.tokens;
+        ctxBtns +=
+          '<button type="button" class="sqx-m2-pk-seg-btn' + (cOn ? ' is-active' : '') + '" ' +
+          'data-pk-ctx="' + co.tokens + '" aria-pressed="' + (cOn ? 'true' : 'false') + '">' +
+          esc(co.label) + '</button>';
       }
-      var litMap = Object.create(null);
-      if (activeIdx === 0) litMap.top = true;
-      if (activeIdx === blocks.length - 1) litMap.bottom = true;
-      for (var j = 0; j < blocks.length - 1; j++) {
-        if (j === activeIdx || j + 1 === activeIdx) {
-          litMap[blocks[j].id + '-' + blocks[j + 1].id] = true;
-        }
-      }
-      var conduits = spineEl.querySelectorAll('.sqx-ma-conduit');
-      for (var k = 0; k < conduits.length; k++) {
-        var cid = conduits[k].getAttribute('data-conduit');
-        conduits[k].classList.toggle('is-lit', !!litMap[cid]);
-      }
-    }
 
-    function formatParamPair(m) {
-      if (!m) return '—';
-      var t = String(m.total || '').trim();
-      var a = String(m.active || '').trim();
-      if (t && a && a !== t) return t + ' / ' + a;
-      return t || '未公开';
-    }
-
-    function buildCompareSectionHtml(m) {
-      var peer = getComparePeer();
-      if (!peer) return '';
-      var curHex = m.companyHex || '#0071e3';
-      var peerHex = peer.companyHex || '#0071e3';
-      var curKv = Number(m.kvKiB);
-      var peerKv = Number(peer.kvKiB);
-      var curKvWin = isFinite(curKv) && curKv > 0 && isFinite(peerKv) && peerKv > 0 && curKv < peerKv;
-      var peerKvWin = isFinite(curKv) && curKv > 0 && isFinite(peerKv) && peerKv > 0 && peerKv < curKv;
+      var gpus = pickPocketGpus(est);
+      var gpuCardsHtml = '';
+      for (var g = 0; g < gpus.length; g++) {
+        var gpu = gpus[g];
+        var singleCls = gpu.minCards === 1 ? ' is-single' : '';
+        gpuCardsHtml +=
+          '<div class="sqx-m2-pk-gpu-card">' +
+            '<span class="sqx-m2-pk-gpu-name">' + esc(gpu.label) + '</span>' +
+            '<span class="sqx-m2-pk-gpu-cards' + singleCls + '">× ' + gpu.minCards + ' 卡</span>' +
+            '<span class="sqx-m2-pk-gpu-tps">~' + gpu.tokPerSec + ' tok/s</span>' +
+          '</div>';
+      }
 
       return (
-        '<div class="sqx-ma-cmp-wrap' + (state.compareOpen ? ' is-open' : '') + '">' +
-          '<button type="button" class="sqx-ma-cmp-toggle" data-action="toggle-compare" aria-expanded="' + (state.compareOpen ? 'true' : 'false') + '">' +
-            '<span class="sqx-ma-cmp-toggle-left">' +
-              '<span class="sqx-ma-cmp-title">与旗舰模型快比 ⇄</span>' +
-              '<span class="sqx-ma-cmp-peer-hint">vs ' + esc(shortDisplayName(peer.name)) + '</span>' +
-            '</span>' +
-            '<span class="sqx-ma-cmp-caret" aria-hidden="true">' + (state.compareOpen ? '▴' : '▾') + '</span>' +
-          '</button>' +
-          (state.compareOpen
-            ? '<div class="sqx-ma-cmp-card">' +
-                '<div class="sqx-ma-cmp-head">' +
-                  '<div class="sqx-ma-cmp-pair">' +
-                    '<span class="sqx-ma-cmp-chip">' +
-                      '<span class="sqx-ma-dot" style="background:' + esc(curHex) + '"></span>' +
-                      '<span>' + esc(shortDisplayName(m.name)) + '</span>' +
-                    '</span>' +
-                    '<span class="sqx-ma-cmp-vs" aria-hidden="true">⇄</span>' +
-                    '<span class="sqx-ma-cmp-chip">' +
-                      '<span class="sqx-ma-dot" style="background:' + esc(peerHex) + '"></span>' +
-                      '<span>' + esc(shortDisplayName(peer.name)) + '</span>' +
-                    '</span>' +
-                  '</div>' +
-                  '<button type="button" class="sqx-ma-cmp-cycle" data-action="cycle-compare">换参照 ↻</button>' +
-                '</div>' +
-                '<div class="sqx-ma-cmp-rows font-num">' +
-                  '<div class="sqx-ma-cmp-row">' +
-                    '<span class="sqx-ma-cmp-k">总参 / 激活</span>' +
-                    '<strong class="sqx-ma-cmp-v">' + esc(formatParamPair(m)) + '</strong>' +
-                    '<strong class="sqx-ma-cmp-v sqx-ma-cmp-v--peer">' + esc(formatParamPair(peer)) + '</strong>' +
-                  '</div>' +
-                  '<div class="sqx-ma-cmp-row">' +
-                    '<span class="sqx-ma-cmp-k">单 Token KV</span>' +
-                    '<strong class="sqx-ma-cmp-v' + (curKvWin ? ' is-win' : '') + '">' + esc(m.kv || '—') + '</strong>' +
-                    '<strong class="sqx-ma-cmp-v sqx-ma-cmp-v--peer' + (peerKvWin ? ' is-win' : '') + '">' + esc(peer.kv || '—') + '</strong>' +
-                  '</div>' +
-                  '<div class="sqx-ma-cmp-row">' +
-                    '<span class="sqx-ma-cmp-k">上下文窗口</span>' +
-                    '<strong class="sqx-ma-cmp-v">' + esc(formatContextShort(m)) + '</strong>' +
-                    '<strong class="sqx-ma-cmp-v sqx-ma-cmp-v--peer">' + esc(formatContextShort(peer)) + '</strong>' +
-                  '</div>' +
-                  '<div class="sqx-ma-cmp-row">' +
-                    '<span class="sqx-ma-cmp-k">序列混合</span>' +
-                    '<strong class="sqx-ma-cmp-v">' + esc(shortAttnTag(m)) + ' · ' + esc(m.decoderZh || '') + '</strong>' +
-                    '<strong class="sqx-ma-cmp-v sqx-ma-cmp-v--peer">' + esc(shortAttnTag(peer)) + ' · ' + esc(peer.decoderZh || '') + '</strong>' +
-                  '</div>' +
-                '</div>' +
-              '</div>'
-            : '') +
+        '<div class="sqx-m2-pk-gpu-head">' +
+          '<div class="sqx-m2-pk-gpu-title-wrap">' +
+            '<span class="sqx-m2-pk-gpu-title">部署速算</span>' +
+            '<span class="sqx-m2-pk-gpu-sub">单并发</span>' +
+          '</div>' +
+          '<span class="sqx-m2-pk-vram-total">' + esc(formatGiB(est.totalGiB)) + '</span>' +
+        '</div>' +
+        '<div class="sqx-m2-pk-gpu-ctrls">' +
+          '<div class="sqx-m2-pk-seg" role="group" aria-label="权重精度">' + precBtns + '</div>' +
+          '<div class="sqx-m2-pk-seg" role="group" aria-label="推理上下文">' + ctxBtns + '</div>' +
+        '</div>' +
+        '<div class="sqx-m2-pk-gpu-grid">' + gpuCardsHtml + '</div>' +
+        '<div class="sqx-m2-pk-vram-break">' +
+          '权重 ' + esc(est.weightGiB.toFixed(1)) + ' · KV ' + esc(est.kvGiB.toFixed(1)) + ' · 激活 ' + esc(est.actGiB.toFixed(1)) + ' GiB' +
+          (est.kvAssumed ? '（KV 按 128 KiB/tok 估）' : '') +
         '</div>'
       );
     }
 
-    function renderSheet(preserveScroll) {
-      var m = state.model;
-      var b = getActiveBlock();
-      var blocks = getCurrentBlocks();
-      if (!m || !b) return;
-      var prevScroll = preserveScroll ? sheetBodyEl.scrollTop : 0;
-      var share = Math.max(0, Math.min(100, Number(b.vramSharePct) || 0));
+    function formatFp8VramCell(model) {
+      if (!model || isClosedModel(model)) return 'API 闭源';
+      var est = estimateSafe(model.key, 8, 32768);
+      if (!est || est.undisclosed || !(est.totalGiB > 0)) return '未公开';
+      return formatGiB(est.totalGiB);
+    }
 
-      var tensorHtml = renderMath(b.tensorHint || '—');
+    function buildCompareSectionInner(model) {
+      var resolved = resolveActivePeer(model);
+      var peers = resolved.peers;
+      var peer = resolved.active;
+      if (!peer) return '';
 
-      sheetHeadEl.innerHTML =
-        '<div class="sqx-ma-sheet-title-row">' +
-          '<div class="sqx-ma-sheet-title-wrap">' +
-            '<span class="sqx-ma-sheet-layer-name">' + esc(b.name) + '</span>' +
-            '<span class="sqx-ma-sheet-model-sub">' + esc(shortDisplayName(m.name)) + '</span>' +
-          '</div>' +
-          '<div class="sqx-ma-sheet-badges">' +
-            '<span class="sqx-ma-sheet-mech">' + esc(b.mechanism || '') + '</span>' +
-            '<span class="sqx-ma-sheet-vram font-num">' + share + '% 权重占比</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="sqx-ma-sheet-peek-cue">纵滑扫弦预听五层，轻触任意层弹开张量与公式</div>' +
-        '<div class="sqx-ma-sheet-tensor-peek font-mono">' + tensorHtml + '</div>';
-
-      var formulaHtml = renderMath(b.formula || '');
-      var layerPillsHtml = '';
-      for (var i = 0; i < blocks.length; i++) {
-        var item = blocks[i];
-        var act = item.id === b.id;
-        layerPillsHtml +=
-          '<button type="button" class="sqx-ma-layer-pill' + (act ? ' is-active' : '') + '" data-jump-block="' + esc(item.id) + '">' +
-            esc(String(item.id || '').toUpperCase()) +
+      var peersHtml = '';
+      for (var i = 0; i < peers.length; i++) {
+        var pm = peers[i];
+        var isOn = pm.key === peer.key;
+        var pHex = pm.companyHex || '#424245';
+        var pDark = isDarkCompanyHex(pHex) ? ' is-dark-co' : '';
+        peersHtml +=
+          '<button type="button" class="sqx-m2-pk-peer' + (isOn ? ' is-active' : '') + '" ' +
+          'data-pk-peer="' + esc(pm.key) + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+            '<span class="sqx-m2-pk-peer-dot' + pDark + '" style="background:' + esc(pHex) + '" aria-hidden="true"></span>' +
+            '<span>' + esc(getShortName(pm)) + '</span>' +
           '</button>';
       }
 
-      sheetBodyEl.innerHTML =
-        '<div class="sqx-ma-sheet-inner">' +
-          '<div class="sqx-ma-formula-card">' +
-            '<div class="sqx-ma-formula-label">张量流与核心公式</div>' +
-            '<div class="sqx-ma-tensor-flow font-mono">' + tensorHtml + '</div>' +
-            (formulaHtml ? '<div class="sqx-ma-formula-expr">' + formulaHtml + '</div>' : '') +
-          '</div>' +
-          '<div class="sqx-ma-note-box">' +
-            '<div class="sqx-ma-note-label">工程架构要点</div>' +
-            '<p class="sqx-ma-note-text">' + esc(b.note || '') + '</p>' +
-          '</div>' +
-          buildCompareSectionHtml(m) +
-          '<button type="button" class="sqx-ma-cta" data-action="open-lab">' +
-            '<span>带此模型进显存刻盘演算</span>' +
-            '<span class="sqx-ma-cta-arrow" aria-hidden="true">→</span>' +
-          '</button>' +
-          (m.summary
-            ? '<div class="sqx-ma-summary-box">' +
-                '<div class="sqx-ma-summary-label">' + esc(shortDisplayName(m.name)) + ' · 整机定位</div>' +
-                '<p class="sqx-ma-summary-text">' + esc(m.summary) + '</p>' +
-              '</div>'
-            : '') +
-          '<div class="sqx-ma-spec-grid font-num">' +
-            '<div class="sqx-ma-spec-cell">' +
-              '<span class="sqx-ma-spec-k">总参 / 激活</span>' +
-              '<strong class="sqx-ma-spec-v">' + esc(m.total || '—') + (m.active ? ' / ' + esc(m.active) : '') + '</strong>' +
-            '</div>' +
-            '<div class="sqx-ma-spec-cell">' +
-              '<span class="sqx-ma-spec-k">单 Token KV</span>' +
-              '<strong class="sqx-ma-spec-v">' + esc(m.kv || '—') + '</strong>' +
-            '</div>' +
-            '<div class="sqx-ma-spec-cell">' +
-              '<span class="sqx-ma-spec-k">上下文窗口</span>' +
-              '<strong class="sqx-ma-spec-v">' + esc(formatContextShort(m)) + '</strong>' +
-            '</div>' +
-            '<div class="sqx-ma-spec-cell">' +
-              '<span class="sqx-ma-spec-k">解码器范式</span>' +
-              '<strong class="sqx-ma-spec-v">' + esc(m.decoderZh || m.decoder || '—') + '</strong>' +
-            '</div>' +
-          '</div>' +
-          '<div class="sqx-ma-layer-nav" role="group" aria-label="快速切换五层">' +
-            layerPillsHtml +
-          '</div>' +
+      var rows = [
+        { label: '总参数',    a: formatTotalCell(model),   b: formatTotalCell(peer) },
+        { label: '激活参数',  a: formatActiveCell(model),  b: formatActiveCell(peer) },
+        { label: '注意力机制', a: shortAttnTag(model),     b: shortAttnTag(peer) },
+        { label: '上下文',    a: formatContextCell(model), b: formatContextCell(peer) },
+        { label: '单 tok KV', a: formatKvClean(model),     b: formatKvClean(peer) },
+        { label: 'FP8 显存',  a: formatFp8VramCell(model), b: formatFp8VramCell(peer) }
+      ];
+
+      var curHex = model.companyHex || '#424245';
+      var curDark = isDarkCompanyHex(curHex) ? ' is-dark-co' : '';
+      var peerHex = peer.companyHex || '#424245';
+      var peerDark = isDarkCompanyHex(peerHex) ? ' is-dark-co' : '';
+
+      var tableHtml =
+        '<div class="sqx-m2-pk-cmp-row is-head">' +
+          '<span class="sqx-m2-pk-cmp-k">指标</span>' +
+          '<span class="sqx-m2-pk-cmp-col">' +
+            '<span class="sqx-m2-pk-peer-dot' + curDark + '" style="background:' + esc(curHex) + '" aria-hidden="true"></span>' +
+            '<span class="sqx-m2-pk-cmp-col-name">' + esc(getShortName(model)) + '</span>' +
+          '</span>' +
+          '<span class="sqx-m2-pk-cmp-col">' +
+            '<span class="sqx-m2-pk-peer-dot' + peerDark + '" style="background:' + esc(peerHex) + '" aria-hidden="true"></span>' +
+            '<span class="sqx-m2-pk-cmp-col-name">' + esc(getShortName(peer)) + '</span>' +
+          '</span>' +
         '</div>';
 
-      sheetBodyEl.scrollTop = preserveScroll ? prevScroll : 0;
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var aMuted = /未公开|API 闭源/.test(row.a) ? ' is-muted' : '';
+        var bMuted = /未公开|API 闭源/.test(row.b) ? ' is-muted' : '';
+        tableHtml +=
+          '<div class="sqx-m2-pk-cmp-row">' +
+            '<span class="sqx-m2-pk-cmp-k">' + esc(row.label) + '</span>' +
+            '<span class="sqx-m2-pk-cmp-val' + aMuted + '">' + esc(row.a) + '</span>' +
+            '<span class="sqx-m2-pk-cmp-val' + bMuted + '">' + esc(row.b) + '</span>' +
+          '</div>';
+      }
+
+      return (
+        '<div class="sqx-m2-pk-cmp-head">' +
+          '<span class="sqx-m2-pk-cmp-title">双模型快比</span>' +
+          '<button type="button" class="sqx-m2-pk-cmp-close" data-pk-action="toggle-compare">收起</button>' +
+        '</div>' +
+        '<div class="sqx-m2-pk-peers" role="group" aria-label="选择对比模型">' + peersHtml + '</div>' +
+        '<div class="sqx-m2-pk-cmp-table" role="table" aria-label="双模型参数快比表">' + tableHtml + '</div>'
+      );
     }
 
-    function selectModel(modelKey, silent) {
-      if (!dataApi || typeof dataApi.getModelByKey !== 'function') return;
-      var nextModel = dataApi.getModelByKey(modelKey);
-      if (!nextModel) return;
-      state.model = nextModel;
-      if (BLOCK_ORDER.indexOf(state.blockId) === -1) state.blockId = 'attn';
-      renderCarousel();
-      renderRibbon();
-      renderSpine(state.blockId);
-      renderSheet();
-      if (state.pickerOpen) renderPickerList();
-      if (!silent) safeHaptic('pluck');
-
-      var activeChip = carouselEl.querySelector('.sqx-ma-chip.is-active');
-      if (activeChip && typeof activeChip.scrollIntoView === 'function') {
-        try {
-          activeChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        } catch (_) {}
+    function syncSheetFooter() {
+      var model = state.sheetModel;
+      if (cmpFooterBtn) {
+        cmpFooterBtn.classList.toggle('is-active', Boolean(state.compareOpen));
+        cmpFooterBtn.textContent = state.compareOpen ? '收起快比' : '快比另一台';
+        cmpFooterBtn.setAttribute('aria-expanded', state.compareOpen ? 'true' : 'false');
+      }
+      if (deskFooterBtn && model) {
+        var saved = isModelInDeskQueue(model);
+        deskFooterBtn.classList.toggle('is-saved', saved);
+        deskFooterBtn.textContent = saved ? '✓ 已加入电脑端' : '加入电脑端深挖';
+        deskFooterBtn.setAttribute('aria-pressed', saved ? 'true' : 'false');
       }
     }
 
-    function selectBlock(blockId, optsSel) {
-      var o = optsSel || {};
-      var blocks = getCurrentBlocks();
-      var found = null;
-      for (var i = 0; i < blocks.length; i++) {
-        if (blocks[i].id === blockId) { found = blocks[i]; break; }
+    function renderSheetBody() {
+      var model = state.sheetModel;
+      if (!model || !sheetBodyEl) return;
+
+      var hex = model.companyHex || '#424245';
+      var darkCoCls = isDarkCompanyHex(hex) ? ' is-dark-co' : '';
+      var closed = isClosedModel(model);
+      var ym = formatYearMonth(model.date);
+      var companyDate = cleanPlainText(model.company || '') + (ym ? ' · ' + ym : '');
+      var summary = cleanPlainText(model.summary || model.detail || '');
+      if (!summary) {
+        summary = closed
+          ? '闭源前沿模型，官方未公开完整权重与内部头数配置。'
+          : (formatDecoderTag(model) + '架构，采用 ' + shortAttnTag(model) + ' 序列混合方案。');
       }
-      if (!found) return;
-      state.blockId = found.id;
-      renderSpine(o.noBounce ? null : found.id);
-      renderSheet();
-      if (!o.silent) safeHaptic('pluck');
-      if (sheetCtrl && !o.keepDetent && state.detentIdx !== 1) {
-        sheetCtrl.snapTo(1);
-        handleDetentChange(1);
-      }
+
+      var totalVal = formatTotalCell(model);
+      var activeVal = formatActiveCell(model);
+      var activeHint = !closed ? (model.isMoE ? '稀疏激活' : '全参激活') : '';
+      var ctxVal = formatContextCell(model);
+      var kvVal = formatKvClean(model);
+      var attnHint = shortAttnTag(model);
+
+      sheetBodyEl.innerHTML =
+        '<div class="sqx-m2-pk-meta-line">' +
+          '<span class="sqx-m2-pk-meta-dot' + darkCoCls + '" style="background:' + esc(hex) + '" aria-hidden="true"></span>' +
+          '<span>' + esc(companyDate) + '</span>' +
+          '<span class="sqx-m2-pk-dec-tag">' + esc(formatDecoderTag(model)) + '</span>' +
+        '</div>' +
+        '<h2 class="sqx-m2-pk-sheet-title">' + esc(cleanPlainText(model.name || getShortName(model))) + '</h2>' +
+        '<p class="sqx-m2-pk-sheet-summary">' + esc(summary) + '</p>' +
+        '<div class="sqx-m2-pk-metrics">' +
+          '<div class="sqx-m2-pk-metric">' +
+            '<div class="sqx-m2-pk-metric-k"><span>总参数</span></div>' +
+            '<div class="sqx-m2-pk-metric-v' + (totalVal === '未公开' ? ' is-muted' : '') + '">' + esc(totalVal) + '</div>' +
+          '</div>' +
+          '<div class="sqx-m2-pk-metric">' +
+            '<div class="sqx-m2-pk-metric-k"><span>单 Token 激活</span>' + (activeHint ? '<span class="sqx-m2-pk-metric-hint">' + esc(activeHint) + '</span>' : '') + '</div>' +
+            '<div class="sqx-m2-pk-metric-v' + (activeVal === '未公开' ? ' is-muted' : '') + '">' + esc(activeVal) + '</div>' +
+          '</div>' +
+          '<div class="sqx-m2-pk-metric">' +
+            '<div class="sqx-m2-pk-metric-k"><span>上下文窗口</span></div>' +
+            '<div class="sqx-m2-pk-metric-v">' + esc(ctxVal) + '</div>' +
+          '</div>' +
+          '<div class="sqx-m2-pk-metric">' +
+            '<div class="sqx-m2-pk-metric-k"><span>单 tok KV</span>' + (attnHint && attnHint !== '未公开' ? '<span class="sqx-m2-pk-metric-hint">' + esc(attnHint) + '</span>' : '') + '</div>' +
+            '<div class="sqx-m2-pk-metric-v' + (kvVal === '未公开' ? ' is-muted' : '') + '">' + esc(kvVal) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<section class="sqx-m2-pk-gpu-sec" data-pk-gpu-sec>' + buildGpuSectionInner(model) + '</section>' +
+        '<section class="sqx-m2-pk-cmp-sec" data-pk-cmp-sec' + (state.compareOpen ? '' : ' hidden') + '>' +
+          (state.compareOpen ? buildCompareSectionInner(model) : '') +
+        '</section>';
+
+      syncSheetFooter();
     }
 
-    /* 事件绑定 */
-    function onRootClick(e) {
+    function updateGpuSectionInPlace() {
+      var sec = sheetBodyEl && sheetBodyEl.querySelector('[data-pk-gpu-sec]');
+      if (!sec || !state.sheetModel) return;
+      sec.innerHTML = buildGpuSectionInner(state.sheetModel);
+    }
+
+    function updateCompareSectionInPlace(scrollIntoView) {
+      var sec = sheetBodyEl && sheetBodyEl.querySelector('[data-pk-cmp-sec]');
+      if (!sec || !state.sheetModel) return;
+      if (state.compareOpen) {
+        sec.removeAttribute('hidden');
+        sec.innerHTML = buildCompareSectionInner(state.sheetModel);
+        if (scrollIntoView) {
+          requestAnimationFrame(function () {
+            if (!destroyed && sec && sheetBodyEl) {
+              try {
+                sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              } catch (_) {
+                sheetBodyEl.scrollTop = sheetBodyEl.scrollHeight;
+              }
+            }
+          });
+        }
+      } else {
+        sec.setAttribute('hidden', '');
+        sec.innerHTML = '';
+      }
+      syncSheetFooter();
+    }
+
+    function openModel(modelKey) {
+      if (destroyed) return;
+      var model = resolveModel(modelKey);
+      if (!model) return;
+
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+      if (openRaf) {
+        cancelAnimationFrame(openRaf);
+        openRaf = null;
+      }
+
+      var changedModel = !state.sheetModel || state.sheetModel.key !== model.key;
+      state.sheetModel = model;
+      if (changedModel) {
+        state.compareOpen = false;
+        state.comparePeerKey = null;
+      }
+      state.sheetOpen = true;
+
+      renderSheetBody();
+      if (sheetBodyEl) sheetBodyEl.scrollTop = 0;
+      if (sheetEl) {
+        sheetEl.classList.remove('is-dragging');
+        sheetEl.style.transform = '';
+      }
+
+      overlayEl.removeAttribute('hidden');
+      overlayEl.setAttribute('aria-hidden', 'false');
+
+      openRaf = requestAnimationFrame(function () {
+        openRaf = null;
+        if (destroyed || !state.sheetOpen) return;
+        // 强制一次回流以保障刚挂载即调用 openModel 时也能触发原生弹簧上滑
+        void overlayEl.offsetHeight;
+        overlayEl.classList.add('is-open');
+      });
+
+      safeHaptic('pluck');
+    }
+
+    function closeSheet(silent) {
+      if (!state.sheetOpen && overlayEl.hasAttribute('hidden')) return;
+      state.sheetOpen = false;
+      if (openRaf) {
+        cancelAnimationFrame(openRaf);
+        openRaf = null;
+      }
+      if (sheetEl) {
+        sheetEl.classList.remove('is-dragging');
+        sheetEl.style.transform = '';
+      }
+      overlayEl.classList.remove('is-open');
+      overlayEl.setAttribute('aria-hidden', 'true');
+      if (!silent) safeHaptic('tick');
+
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = setTimeout(function () {
+        closeTimer = null;
+        if (!destroyed && !state.sheetOpen) {
+          overlayEl.setAttribute('hidden', '');
+        }
+      }, 360);
+    }
+
+    /* ==================== 事件绑定 ==================== */
+    function onSearchInput() {
+      state.query = searchInputEl.value || '';
+      renderList();
+      if (scrollEl) scrollEl.scrollTop = 0;
+    }
+
+    function onClearSearch() {
+      state.query = '';
+      searchInputEl.value = '';
+      safeHaptic('tick');
+      renderList();
+      searchInputEl.focus();
+    }
+
+    function onVendorsClick(e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.sqx-m2-pk-vchip') : null;
+      if (!btn) return;
+      var nextVendor = btn.getAttribute('data-vendor') || 'all';
+      if (nextVendor === state.vendor) return;
+      state.vendor = nextVendor;
+      safeHaptic('tick');
+
+      var chips = vendorsEl.querySelectorAll('.sqx-m2-pk-vchip');
+      for (var c = 0; c < chips.length; c++) {
+        var on = chips[c].getAttribute('data-vendor') === nextVendor;
+        chips[c].classList.toggle('is-active', on);
+        chips[c].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      renderList();
+      if (scrollEl) scrollEl.scrollTop = 0;
+    }
+
+    function onScrollListClick(e) {
+      var actionBtn = e.target && e.target.closest ? e.target.closest('[data-pk-action]') : null;
+      if (actionBtn) {
+        var act = actionBtn.getAttribute('data-pk-action');
+        if (act === 'expand-all') {
+          state.expandedAll = true;
+          safeHaptic('tick');
+          renderList();
+          return;
+        }
+        if (act === 'reset-filters') {
+          state.query = '';
+          state.vendor = 'all';
+          searchInputEl.value = '';
+          var chips = vendorsEl.querySelectorAll('.sqx-m2-pk-vchip');
+          for (var c = 0; c < chips.length; c++) {
+            var on = chips[c].getAttribute('data-vendor') === 'all';
+            chips[c].classList.toggle('is-active', on);
+            chips[c].setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+          safeHaptic('tick');
+          renderList();
+          if (scrollEl) scrollEl.scrollTop = 0;
+          return;
+        }
+      }
+
+      var row = e.target && e.target.closest ? e.target.closest('.sqx-m2-pk-row') : null;
+      if (!row) return;
+      var key = row.getAttribute('data-model-key');
+      if (key) openModel(key);
+    }
+
+    function onOverlayClick(e) {
       var target = e.target;
       if (!target || !target.closest) return;
 
-      var toggleBtn = target.closest('[data-action="toggle-picker"]');
-      if (toggleBtn) {
-        setPickerOpen(!state.pickerOpen);
-        safeHaptic('tick');
-        return;
-      }
-
-      var closeBtn = target.closest('[data-action="close-picker"]');
-      if (closeBtn) {
-        setPickerOpen(false);
-        safeHaptic('tick');
-        return;
-      }
-
-      var clearBtn = target.closest('[data-action="clear-query"]');
-      if (clearBtn) {
-        state.pickerQuery = '';
-        pickerInputEl.value = '';
-        pickerClearEl.hidden = true;
-        renderPickerList();
-        pickerInputEl.focus({ preventScroll: true });
-        return;
-      }
-
-      var mechBtn = target.closest('[data-mech]');
-      if (mechBtn && pickerFiltersEl.contains(mechBtn)) {
-        state.pickerMech = mechBtn.getAttribute('data-mech') || 'all';
-        var chips = pickerFiltersEl.querySelectorAll('.sqx-ma-fchip');
-        for (var i = 0; i < chips.length; i++) {
-          chips[i].classList.toggle('is-active', chips[i] === mechBtn);
+      var bitsBtn = target.closest('[data-pk-bits]');
+      if (bitsBtn) {
+        var nextBits = Number(bitsBtn.getAttribute('data-pk-bits'));
+        if (nextBits && nextBits !== state.weightBits) {
+          state.weightBits = nextBits;
+          safeHaptic('tick');
+          updateGpuSectionInPlace();
         }
-        renderPickerList();
-        safeHaptic('tick');
         return;
       }
 
-      var pickRow = target.closest('[data-pick-key]');
-      if (pickRow) {
-        var pickKey = pickRow.getAttribute('data-pick-key');
-        setPickerOpen(false);
-        selectModel(pickKey, false);
+      var ctxBtn = target.closest('[data-pk-ctx]');
+      if (ctxBtn) {
+        var nextCtx = Number(ctxBtn.getAttribute('data-pk-ctx'));
+        if (nextCtx && nextCtx !== state.contextTokens) {
+          state.contextTokens = nextCtx;
+          safeHaptic('tick');
+          updateGpuSectionInPlace();
+        }
         return;
       }
 
-      var modelChip = target.closest('[data-model-key]');
-      if (modelChip) {
-        var mKey = modelChip.getAttribute('data-model-key');
-        if (state.pickerOpen) setPickerOpen(false);
-        selectModel(mKey, false);
+      var peerBtn = target.closest('[data-pk-peer]');
+      if (peerBtn) {
+        var nextPeer = peerBtn.getAttribute('data-pk-peer');
+        if (nextPeer && nextPeer !== state.comparePeerKey) {
+          state.comparePeerKey = nextPeer;
+          safeHaptic('tick');
+          updateCompareSectionInPlace(false);
+        }
         return;
       }
 
-      var blockBtn = target.closest('[data-block-id]');
-      if (blockBtn) {
-        if (Date.now() < suppressBlockClickUntil) return;
-        if (state.pickerOpen) setPickerOpen(false);
-        selectBlock(blockBtn.getAttribute('data-block-id'));
+      var actionBtn = target.closest('[data-pk-action]');
+      if (!actionBtn) return;
+      var act = actionBtn.getAttribute('data-pk-action');
+
+      if (act === 'close-sheet') {
+        closeSheet(false);
         return;
       }
-
-      var toggleCmpBtn = target.closest('[data-action="toggle-compare"]');
-      if (toggleCmpBtn) {
+      if (act === 'toggle-compare') {
         state.compareOpen = !state.compareOpen;
         safeHaptic('tick');
-        renderSheet(true);
+        updateCompareSectionInPlace(state.compareOpen);
         return;
       }
-
-      var cycleCmpBtn = target.closest('[data-action="cycle-compare"]');
-      if (cycleCmpBtn) {
-        cycleComparePeer();
-        safeHaptic('tick');
-        renderSheet(true);
-        return;
-      }
-
-      var jumpBtn = target.closest('[data-jump-block]');
-      if (jumpBtn) {
-        selectBlock(jumpBtn.getAttribute('data-jump-block'), { keepDetent: true });
-        return;
-      }
-
-      var ctaBtn = target.closest('[data-action="open-lab"]');
-      if (ctaBtn) {
-        safeHaptic('pluck');
-        if (onOpenLab && state.model) {
-          onOpenLab(state.model.key);
-        }
+      if (act === 'toggle-desk' && state.sheetModel) {
+        var nowSaved = toggleModelInDeskQueue(state.sheetModel, getShortName(state.sheetModel), onDeskQueueChange);
+        safeHaptic(nowSaved ? 'commitOk' : 'tick');
+        syncSheetFooter();
       }
     }
 
-    function onPickerInput() {
-      state.pickerQuery = pickerInputEl.value || '';
-      pickerClearEl.hidden = !state.pickerQuery;
-      renderPickerList();
+    /* 抽屉顶部把柄下滑关闭手势 */
+    var dragActive = false;
+    var dragPointerId = null;
+    var dragStartY = 0;
+    var dragStartTime = 0;
+    var dragOffsetY = 0;
+
+    function onHandleDown(e) {
+      if (!state.sheetOpen) return;
+      if (e.target && e.target.closest && e.target.closest('.sqx-m2-pk-close')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragActive = true;
+      dragPointerId = e.pointerId;
+      dragStartY = e.clientY;
+      dragStartTime = Date.now();
+      dragOffsetY = 0;
+      sheetEl.classList.add('is-dragging');
+      try { sheetTopEl.setPointerCapture(e.pointerId); } catch (_) {}
     }
 
-    /* 键盘无障碍切换 3 档高度（指针拖拽与轻触循环由 SQX_SPRING.attachSnapSheet 原生托管） */
-    function onHandleKeyDown(e) {
-      if (e.key === 'Enter' || e.key === ' ') {
+    function onHandleMove(e) {
+      if (!dragActive || e.pointerId !== dragPointerId) return;
+      var dy = e.clientY - dragStartY;
+      dragOffsetY = dy > 0 ? dy : dy * 0.16;
+      sheetEl.style.transform = 'translate3d(0,' + dragOffsetY.toFixed(1) + 'px,0)';
+    }
+
+    function onHandleUp(e) {
+      if (!dragActive || e.pointerId !== dragPointerId) return;
+      dragActive = false;
+      try { sheetTopEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      dragPointerId = null;
+      sheetEl.classList.remove('is-dragging');
+
+      var elapsed = Math.max(16, Date.now() - dragStartTime);
+      var velocity = dragOffsetY / elapsed;
+      if (dragOffsetY > 82 || velocity > 0.55) {
+        closeSheet(false);
+      } else {
+        sheetEl.style.transform = '';
+      }
+    }
+
+    function onKeyDown(e) {
+      if (e.key === 'Escape' && state.sheetOpen) {
         e.preventDefault();
-        if (sheetCtrl) {
-          var next = (state.detentIdx + 1) % SHEET_DETENTS.length;
-          sheetCtrl.snapTo(next);
-          handleDetentChange(next);
-          safeHaptic('tick');
+        e.stopPropagation();
+        closeSheet(false);
+      }
+    }
+
+    function onExternalDeskSync() {
+      if (!destroyed && state.sheetOpen && state.sheetModel) {
+        syncSheetFooter();
+      }
+    }
+
+    /* 若宿主 Tab 从激活切走（例如通过全局 Spotlight 跳转至其他 Tab），自动安静收起抽屉 */
+    if (typeof MutationObserver === 'function' && portalHost !== rootEl) {
+      paneObserver = new MutationObserver(function () {
+        if (destroyed) return;
+        var nowActive = hostEl.classList.contains('is-active');
+        if (hostWasActive && !nowActive && state.sheetOpen) {
+          closeSheet(true);
         }
-      }
+        hostWasActive = nowActive;
+      });
+      paneObserver.observe(hostEl, { attributes: true, attributeFilter: ['class'] });
     }
 
-    /* 拖拽期间读取 --sheet-progress 兜底（当 spring-engine 尚未推送 onProgress 回调时仍保持 60fps 连续景深） */
-    function onHandleDragMove() {
-      if (destroyed || hasNativeProgress) return;
-      var raw = sheetEl.style.getPropertyValue('--sheet-progress');
-      if (raw !== '') {
-        var val = parseFloat(raw);
-        if (isFinite(val)) applySheetDepth(val);
-      }
-    }
+    searchInputEl.addEventListener('input', onSearchInput);
+    searchClearEl.addEventListener('click', onClearSearch);
+    vendorsEl.addEventListener('click', onVendorsClick);
+    scrollEl.addEventListener('click', onScrollListClick);
+    overlayEl.addEventListener('click', onOverlayClick);
+    sheetTopEl.addEventListener('pointerdown', onHandleDown);
+    sheetTopEl.addEventListener('pointermove', onHandleMove);
+    sheetTopEl.addEventListener('pointerup', onHandleUp);
+    sheetTopEl.addEventListener('pointercancel', onHandleUp);
+    root.addEventListener('keydown', onKeyDown, true);
+    root.addEventListener('sqx-desk-queue-change', onExternalDeskSync);
+    root.addEventListener('storage', onExternalDeskSync);
 
-    function onRootKeyDown(e) {
-      if (e.key === 'Escape' && state.pickerOpen) {
-        e.preventDefault();
-        setPickerOpen(false);
-        safeHaptic('tick');
-      }
-    }
+    renderList();
 
-    rootEl.addEventListener('click', onRootClick);
-    rootEl.addEventListener('keydown', onRootKeyDown);
-    pickerInputEl.addEventListener('input', onPickerInput);
-    handleEl.addEventListener('keydown', onHandleKeyDown);
-    handleEl.addEventListener('pointermove', onHandleDragMove);
-
-    /* 首次完整渲染 */
-    renderCarousel();
-    renderRibbon();
-    renderSpine(null);
-    renderSheet();
-
-    /* 绑定 5 层发光丝弦脊柱纵向手指扫弦（精确对齐 SQX_SPRING.attachVerticalScrub 契约，带降级兜底） */
-    function resolveBlockIdFromScrub(idx, itemEl) {
-      if (itemEl && typeof itemEl.getAttribute === 'function') {
-        var idAttr = itemEl.getAttribute('data-block-id');
-        if (idAttr) return idAttr;
-      }
-      var blocks = getCurrentBlocks();
-      if (isFinite(idx) && blocks[idx]) return blocks[idx].id;
-      return null;
-    }
-
-    function handleScrubIndex(idx, itemEl, needFallbackTick) {
+    function destroy() {
       if (destroyed) return;
-      spineEl.classList.add('is-scrubbing');
-      var blockId = resolveBlockIdFromScrub(idx, itemEl);
-      if (!blockId) return;
-      var changed = blockId !== state.blockId;
-      state.blockId = blockId;
-      highlightBlockInPlace(blockId, true);
-      if (changed) {
-        renderSheet(false);
-        if (needFallbackTick) safeHaptic('tick');
+      destroyed = true;
+      if (closeTimer) clearTimeout(closeTimer);
+      if (openRaf) cancelAnimationFrame(openRaf);
+      if (paneObserver) {
+        try { paneObserver.disconnect(); } catch (_) {}
+        paneObserver = null;
       }
+      searchInputEl.removeEventListener('input', onSearchInput);
+      searchClearEl.removeEventListener('click', onClearSearch);
+      vendorsEl.removeEventListener('click', onVendorsClick);
+      scrollEl.removeEventListener('click', onScrollListClick);
+      overlayEl.removeEventListener('click', onOverlayClick);
+      sheetTopEl.removeEventListener('pointerdown', onHandleDown);
+      sheetTopEl.removeEventListener('pointermove', onHandleMove);
+      sheetTopEl.removeEventListener('pointerup', onHandleUp);
+      sheetTopEl.removeEventListener('pointercancel', onHandleUp);
+      root.removeEventListener('keydown', onKeyDown, true);
+      root.removeEventListener('sqx-desk-queue-change', onExternalDeskSync);
+      root.removeEventListener('storage', onExternalDeskSync);
+      if (overlayEl.parentNode) overlayEl.parentNode.removeChild(overlayEl);
+      hostEl.innerHTML = '';
+      hostEl._sqxPocketAtlasDestroy = null;
     }
 
-    function handleScrubEnd() {
-      if (destroyed) return;
-      spineEl.classList.remove('is-scrubbing');
-      suppressBlockClickUntil = Date.now() + 260;
-      highlightBlockInPlace(state.blockId, false);
-    }
-
-    if (root.SQX_SPRING && typeof root.SQX_SPRING.attachVerticalScrub === 'function') {
-      scrubCtrl = root.SQX_SPRING.attachVerticalScrub(spineEl, '.sqx-ma-block', {
-        onScrubIndex: function (idx, itemEl) {
-          handleScrubIndex(idx, itemEl, false);
-        },
-        onEnd: handleScrubEnd
-      });
-    } else {
-      scrubCtrl = createFallbackVerticalScrub(spineEl, '.sqx-ma-block', {
-        tapThreshold: 8,
-        onStep: function (idx, itemEl) {
-          handleScrubIndex(idx, itemEl, true);
-        },
-        onEnd: handleScrubEnd
-      });
-    }
-
-    /* 绑定三档物理可拖拽底部抽屉（接入 onProgress 连续 Vaul 景深缩放，带向后兼容兜底） */
-    if (root.SQX_SPRING && typeof root.SQX_SPRING.attachSnapSheet === 'function') {
-      sheetCtrl = root.SQX_SPRING.attachSnapSheet(sheetEl, handleEl, {
-        detents: SHEET_DETENTS,
-        initial: 0,
-        onChange: handleDetentChange,
-        onProgress: handleSheetProgress
-      });
-    } else {
-      sheetCtrl = createFallbackSnapSheet(sheetEl, handleEl, {
-        detents: SHEET_DETENTS,
-        initial: 0,
-        onChange: handleDetentChange,
-        onProgress: handleSheetProgress
-      });
-    }
-    syncSheetVisibleHeight();
-    applySheetDepth(0);
-
-    if (typeof root.ResizeObserver === 'function') {
-      resizeObs = new root.ResizeObserver(function () {
-        syncSheetVisibleHeight();
-      });
-      resizeObs.observe(rootEl);
-    }
+    hostEl._sqxPocketAtlasDestroy = destroy;
 
     return {
-      selectModel: function (key) { selectModel(key, true); },
-      selectBlock: function (id) { selectBlock(id, { silent: true }); },
-      destroy: function () {
-        destroyed = true;
-        stopSprings();
-        if (depthSpring) {
-          try { depthSpring.stop(); } catch (_) {}
-        }
-        if (catalogCloseTimer) {
-          clearTimeout(catalogCloseTimer);
-          catalogCloseTimer = null;
-        }
-        if (sheetCtrl && typeof sheetCtrl.destroy === 'function') {
-          try { sheetCtrl.destroy(); } catch (_) {}
-        }
-        if (scrubCtrl && typeof scrubCtrl.destroy === 'function') {
-          try { scrubCtrl.destroy(); } catch (_) {}
-        }
-        if (resizeObs) {
-          try { resizeObs.disconnect(); } catch (_) {}
-        }
-        rootEl.removeEventListener('click', onRootClick);
-        rootEl.removeEventListener('keydown', onRootKeyDown);
-        pickerInputEl.removeEventListener('input', onPickerInput);
-        handleEl.removeEventListener('keydown', onHandleKeyDown);
-        handleEl.removeEventListener('pointermove', onHandleDragMove);
-        hostEl.innerHTML = '';
-      }
+      destroy: destroy,
+      openModel: openModel
     };
   }
 
