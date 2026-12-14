@@ -1,0 +1,228 @@
+name: Build & Release Sanqixian Clients (Win / macOS / Android)
+
+run-name: Build Sanqixian Clients (${{ inputs.tag || github.ref_name }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. client-v1.0.0-alpha.1)'
+        required: true
+        default: 'client-v1.0.0-alpha.1'
+      publish_release:
+        description: 'Publish Draft GitHub Release with SHA256SUMS'
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'client-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+            label: windows-x64
+          - platform: macos-latest
+            args: '--target universal-apple-darwin'
+            label: macos-universal
+    runs-on: ${{ matrix.platform }}
+    defaults:
+      run:
+        working-directory: clients
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'clients/src-tauri -> target'
+          prefix-key: 'desktop-${{ matrix.label }}'
+
+      - name: Install CLI dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Sync & Verify standalone native UI bundle
+        run: |
+          node scripts/sync-native-ui.mjs --clean
+          node scripts/verify-project.mjs
+          node -e "const fs=require('fs'); for (const f of ['dist-web/native/desktop.html','dist-web/native/mobile.html']) { if (!fs.existsSync(f)) { console.error('Missing:', f); process.exit(1); } }"
+
+      - name: Build Tauri 2 Desktop installers
+        run: npx tauri build ${{ matrix.args }}
+        env:
+          CI: true
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanqixian-${{ matrix.label }}
+          if-no-files-found: error
+          path: |
+            clients/src-tauri/target/**/release/bundle/nsis/*.exe
+            clients/src-tauri/target/**/release/bundle/msi/*.msi
+            clients/src-tauri/target/**/release/bundle/dmg/*.dmg
+
+  build-android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Rust stable with Android arm64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'clients/src-tauri -> target'
+          prefix-key: 'android-arm64'
+
+      - name: Resolve Android SDK & NDK environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_DIR="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$NDK_DIR" ]; then
+            yes | sdkmanager "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0"
+            NDK_DIR="$ANDROID_HOME/ndk/26.3.11579264"
+          else
+            yes | sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null || true
+          fi
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Resolved ANDROID_HOME=$ANDROID_HOME"
+          echo "Resolved NDK_HOME=$NDK_DIR"
+
+      - name: Install CLI dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Sync & Verify standalone native UI bundle
+        run: |
+          node scripts/sync-native-ui.mjs --clean
+          node scripts/verify-project.mjs
+          test -f dist-web/native/desktop.html && test -f dist-web/native/mobile.html
+
+      - name: Initialize & Build Android APK (Native Mobile UI)
+        shell: bash
+        env:
+          CI: true
+        run: |
+          set -euo pipefail
+          npx tauri android init --ci
+          npx tauri icon src-tauri/icons/icon.png
+          npx tauri android build --config src-tauri/tauri.mobile.conf.json --apk --target aarch64
+
+      - name: Align & Sign Android APK for direct sideloading
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          mkdir -p out-artifacts
+          RAW_APK="$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          echo "Located raw APK: $RAW_APK"
+          test -n "$RAW_APK"
+          BT_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          KEYSTORE="/tmp/sqx-release.jks"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+            KS_PASS="${ANDROID_KEYSTORE_PASS:-sanqixian}"
+            KS_ALIAS="${ANDROID_KEY_ALIAS:-sanqixian}"
+          else
+            KS_PASS="sanqixian-preview-key"
+            KS_ALIAS="sanqixian"
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Sanqixian, OU=LLM Gallery, O=Sanqixian, L=Guangzhou, ST=GD, C=CN"
+          fi
+          "$BT_DIR/zipalign" -p -f 4 "$RAW_APK" /tmp/aligned.apk
+          "$BT_DIR/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+            --ks-key-alias "$KS_ALIAS" --out out-artifacts/Sanqixian_1.0.0_arm64.apk /tmp/aligned.apk
+          "$BT_DIR/apksigner" verify --verbose out-artifacts/Sanqixian_1.0.0_arm64.apk
+          rm -f "$KEYSTORE" /tmp/aligned.apk
+          ls -lh out-artifacts/
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanqixian-android-arm64
+          if-no-files-found: error
+          path: clients/out-artifacts/*.apk
+
+  checksums-and-release:
+    needs: [build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p flat
+          find release-artifacts -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.apk' \) -exec cp {} flat/ \;
+          (cd flat && sha256sum * > SHA256SUMS.txt)
+          ls -lh flat/
+          cat flat/SHA256SUMS.txt
+
+      - name: Upload combined release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanqixian-all-installers
+          path: flat/*
+
+      - name: Publish Draft GitHub Release
+        if: ${{ (startsWith(github.ref, 'refs/tags/client-v') || inputs.publish_release == true) }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: 三七弦 · 大模型展廊原生双端客户端 ${{ inputs.tag || github.ref_name }}
+          body: |
+            三七弦 · 大模型展廊（LLM GALLERY）独立原生双端客户端预发布安装包（Tauri 2 · Windows / macOS Universal / Android arm64）。
+
+            - 桌面端默认启动独立科研工作台（`native/desktop.html`），支持 Apple 浅色光学精瓷与 Linear 黑曜石暗场切换、`⌘K` 命令面板、154 模型五层架构解剖、显存带宽演算、算子离线自检与 86 张闪卡。
+            - 移动端默认启动拇指手势学习端（`native/mobile.html`），支持左右滑卡与 3D 翻面、五层丝弦脊柱纵滑拨弦、防遮挡刻盘与 154 台旗舰优先离线架构展廊。
+            - 全部安装包均附 `SHA256SUMS.txt` 校验值；当前桌面端未附加商业代码签名证书，Android 预发布版采用自签名密钥，安装前请核对校验值。
+          files: flat/*
+          draft: true

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>三七弦 · 原生双端交互预览台</title>
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get('theme');
+        var t = q === 'dark' || q === 'light' ? q : localStorage.getItem('sqx_native_theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/32x32.png">
+  <link rel="stylesheet" href="core/tokens.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <div class="studio-shell" id="studio-shell" data-mode="dual">
+    <header class="studio-topbar">
+      <div class="topbar-left">
+        <span class="studio-brand-mark">
+          <img src="../icons/128x128.png" alt="三七弦标识">
+        </span>
+        <h1 class="studio-title">三七弦 · 原生双端交互预览台</h1>
+      </div>
+
+      <div class="mode-switch" role="tablist" aria-label="预览模式切换">
+        <button type="button" class="mode-btn is-active" role="tab" aria-selected="true" data-mode="dual">双端同屏</button>
+        <button type="button" class="mode-btn" role="tab" aria-selected="false" data-mode="desktop">桌面客户端</button>
+        <button type="button" class="mode-btn" role="tab" aria-selected="false" data-mode="mobile">手机 App</button>
+      </div>
+
+      <div class="topbar-right">
+        <div class="theme-switch" role="group" aria-label="外观主题切换" data-studio-theme-switch>
+          <button type="button" class="theme-btn is-active" data-theme-choice="light" aria-pressed="true">浅色</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false">暗场</button>
+        </div>
+        <a class="direct-link" href="desktop.html" target="_blank" rel="noopener">全屏桌面端 ↗</a>
+        <a class="direct-link" href="mobile.html" target="_blank" rel="noopener">全屏手机端 ↗</a>
+      </div>
+    </header>
+
+    <div class="studio-hintbar" aria-label="双端交互手势说明">
+      <span class="hint-group hint-desktop">桌面：⌘K / Ctrl+K 命令面板 · 拖拽中缝分屏 · 点击架构模块联动显存</span>
+      <span class="hint-sep" aria-hidden="true"></span>
+      <span class="hint-group hint-mobile">手机：左右滑卡标记 · 轻触3D翻面 · 拖动显存刻盘 · 上拉架构抽屉</span>
+    </div>
+
+    <main class="studio-stage" id="studio-stage">
+      <section class="desk-window" id="desk-window" aria-label="桌面科研工作台实时窗口">
+        <div class="desk-chrome">
+          <span class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="desk-chrome-title">三七弦 · 桌面科研工作台</span>
+          <span class="desk-chrome-meta">Desktop Native</span>
+        </div>
+        <iframe
+          class="desk-frame"
+          id="studio-desktop-frame"
+          title="三七弦桌面科研工作台"
+          src="desktop.html"
+        ></iframe>
+      </section>
+
+      <div class="phone-stage-wrap" id="phone-stage-wrap">
+        <section class="phone-scale-box" id="phone-scale-box" aria-label="移动交互学习端实时预览">
+          <div class="phone-chassis">
+            <div class="phone-screen">
+              <div class="phone-statusbar" aria-hidden="true">
+                <span class="phone-time" id="studio-clock">09:41</span>
+                <span class="phone-island"></span>
+                <span class="phone-signals">5G · 100%</span>
+              </div>
+              <iframe
+                class="phone-frame"
+                id="studio-mobile-frame"
+                title="三七弦移动交互学习端"
+                src="mobile.html"
+              ></iframe>
+              <div class="phone-homebar" aria-hidden="true"><span></span></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="mobile-guide" aria-label="手机端手势交互提示">
+          <div class="mobile-guide-head">
+            <span class="mobile-guide-title">移动端物理手势指南</span>
+            <span class="mobile-guide-dim">390 × 844</span>
+          </div>
+          <div class="gesture-pill">
+            <strong>左右拖拽卡片</strong>
+            <span>右滑标记已吃透、左滑加入复盘池，带物理弹簧阻尼与回弹。</span>
+          </div>
+          <div class="gesture-pill">
+            <strong>轻触卡片 3D 翻面</strong>
+            <span>点按当前闪卡即可翻转查看推导要点、采分标准与核心公式。</span>
+          </div>
+          <div class="gesture-pill">
+            <strong>点击架构块 &amp; 上拉抽屉</strong>
+            <span>在「展廊」逐层解剖模型模块，拖拽底部抽屉切换三档阅读高度。</span>
+          </div>
+          <div class="gesture-pill">
+            <strong>横向拖动显存刻盘</strong>
+            <span>在「实验」滑动上下文标尺，实时驱动总显存、KV 占比与 GPU 建议。</span>
+          </div>
+          <div class="mobile-guide-foot">
+            支持鼠标指针直接拖拽与触屏原生手势；数据与外观偏好与桌面端本地同步。
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var shell = document.getElementById('studio-shell');
+      var stage = document.getElementById('studio-stage');
+      var deskFrame = document.getElementById('studio-desktop-frame');
+      var mobileFrame = document.getElementById('studio-mobile-frame');
+      var modeBtns = Array.prototype.slice.call(document.querySelectorAll('.mode-btn'));
+      var themeBtns = Array.prototype.slice.call(document.querySelectorAll('.theme-btn'));
+      var clockEl = document.getElementById('studio-clock');
+      var themeMetaEl = document.querySelector('meta[name="theme-color"]');
+
+      var PHONE_W = 414;
+      var PHONE_H = 868;
+      var VALID_MODES = { dual: true, desktop: true, mobile: true };
+      var currentTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+
+      function postThemeToFrames(theme) {
+        var msg = { type: 'sqx-theme', theme: theme };
+        [deskFrame, mobileFrame].forEach(function (frame) {
+          if (!frame) return;
+          try {
+            if (frame.contentDocument && frame.contentDocument.documentElement) {
+              frame.contentDocument.documentElement.dataset.theme = theme;
+            }
+          } catch (_) {}
+          try {
+            if (frame.contentWindow) {
+              frame.contentWindow.postMessage(msg, window.location.origin);
+            }
+          } catch (_) {}
+        });
+      }
+
+      function applyStudioTheme(theme, persistAndBroadcast) {
+        var next = theme === 'dark' ? 'dark' : 'light';
+        currentTheme = next;
+        document.documentElement.dataset.theme = next;
+        if (themeMetaEl) {
+          themeMetaEl.setAttribute('content', next === 'dark' ? '#0d0e12' : '#f5f5f7');
+        }
+        themeBtns.forEach(function (btn) {
+          var active = btn.getAttribute('data-theme-choice') === next;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (persistAndBroadcast !== false) {
+          try { localStorage.setItem('sqx_native_theme', next); } catch (_) {}
+          postThemeToFrames(next);
+        }
+      }
+
+      function updatePhoneScale() {
+        if (!stage || !shell) return;
+        var mode = shell.getAttribute('data-mode') || 'dual';
+        if (mode === 'desktop') return;
+
+        var rect = stage.getBoundingClientRect();
+        var style = window.getComputedStyle(stage);
+        var padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+        var padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+        var availH = Math.max(320, rect.height - padY);
+        var availW = Math.max(260, rect.width - padX);
+
+        var maxPhoneW = mode === 'dual' ? Math.min(414, availW * 0.34) : Math.min(414, availW - 32);
+        var scaleH = availH / PHONE_H;
+        var scaleW = maxPhoneW / PHONE_W;
+        var scale = Math.max(0.45, Math.min(1, scaleH, scaleW));
+
+        document.documentElement.style.setProperty('--st-phone-scale', scale.toFixed(4));
+      }
+
+      function setMode(mode) {
+        if (!VALID_MODES[mode]) mode = 'dual';
+        shell.setAttribute('data-mode', mode);
+        modeBtns.forEach(function (btn) {
+          var active = btn.getAttribute('data-mode') === mode;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        updatePhoneScale();
+      }
+
+      modeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setMode(btn.getAttribute('data-mode'));
+        });
+      });
+
+      themeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyStudioTheme(btn.getAttribute('data-theme-choice'), true);
+        });
+      });
+
+      [deskFrame, mobileFrame].forEach(function (frame) {
+        if (!frame) return;
+        frame.addEventListener('load', function () {
+          postThemeToFrames(currentTheme);
+        });
+      });
+
+      window.addEventListener('storage', function (ev) {
+        if (ev.key === 'sqx_native_theme' && (ev.newValue === 'dark' || ev.newValue === 'light')) {
+          applyStudioTheme(ev.newValue, false);
+          postThemeToFrames(ev.newValue);
+        }
+      });
+
+      function updateClock() {
+        if (!clockEl) return;
+        var now = new Date();
+        var hh = String(now.getHours()).padStart(2, '0');
+        var mm = String(now.getMinutes()).padStart(2, '0');
+        clockEl.textContent = hh + ':' + mm;
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var initMode = params.get('mode');
+      if (initMode && VALID_MODES[initMode]) {
+        setMode(initMode);
+      } else {
+        updatePhoneScale();
+      }
+
+      applyStudioTheme(currentTheme, false);
+      updateClock();
+      window.setInterval(updateClock, 30000);
+      window.addEventListener('resize', updatePhoneScale);
+      if (typeof ResizeObserver === 'function' && stage) {
+        new ResizeObserver(updatePhoneScale).observe(stage);
+      }
+    })();
+  </script>
+</body>
+</html>

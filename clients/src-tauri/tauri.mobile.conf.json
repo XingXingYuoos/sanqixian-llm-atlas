@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "三七弦 · 大模型展廊",
+        "url": "native/mobile.html"
+      }
+    ]
+  }
+}

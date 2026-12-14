@@ -1,0 +1,179 @@
+/* ============================================================================
+   三七弦 · 原生客户端与手机 App 统一光学设计系统 (tokens.css)
+   冻结基准：Apple × Linear 空间精密感 + 物理弹簧交互曲线 + 七家机构专属色阶
+   说明：仅用于独立客户端 native-ui/，严禁照搬网页顶栏与页脚布局。
+   ============================================================================ */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../../fonts/inter-normal-100_900-12.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('../../fonts/noto-sans-sc-var.woff2') format('woff2');
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('../../fonts/noto-serif-sc-var.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fragment Mono';
+  src: url('../../fonts/fragment-mono-normal-400-5.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* 光学浅色表面系统 */
+  --n-bg: #ffffff;
+  --n-surface: #f5f5f7;
+  --n-surface-2: #ececf0;
+  --n-elevated: #ffffff;
+  --n-obsidian: #111216;
+  --n-obsidian-2: #1c1d23;
+
+  /* 文本色阶 */
+  --n-ink-1: #1d1d1f;
+  --n-ink-2: #424245;
+  --n-ink-3: #6e6e73;
+  --n-ink-4: #86868b;
+  --n-ink-inv: #f5f5f7;
+
+  /* 语义色（仅用于真实状态变化） */
+  --n-accent: #0071e3;
+  --n-accent-soft: rgba(0, 113, 227, 0.11);
+  --n-green: #0c6e54;
+  --n-green-soft: rgba(12, 110, 84, 0.12);
+  --n-amber: #b45309;
+  --n-amber-soft: rgba(180, 83, 9, 0.12);
+  --n-red: #c62b38;
+  --n-red-soft: rgba(198, 43, 56, 0.12);
+
+  /* 七家前沿实验室统一色表 */
+  --co-openai: #139271;
+  --co-anthropic: #d4881a;
+  --co-google: #d1453d;
+  --co-meta: #0e84a2;
+  --co-deepseek: #3961df;
+  --co-alibaba: #7048d6;
+  --co-xai: #2b303a;
+
+  /* 细线与阴影 */
+  --n-hairline: rgba(29, 29, 31, 0.08);
+  --n-hairline-strong: rgba(29, 29, 31, 0.14);
+  --n-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
+  --n-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.09);
+  --n-shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.15);
+
+  /* 同心圆角 */
+  --n-r-xs: 8px;
+  --n-r-sm: 11px;
+  --n-r-md: 16px;
+  --n-r-lg: 22px;
+  --n-r-pill: 999px;
+
+  /* 字体与数字对齐 */
+  --n-font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --n-font-serif: 'Noto Serif SC', Georgia, serif;
+  --n-font-mono: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 物理交互缓动 */
+  --n-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --n-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --n-snap: cubic-bezier(0.2, 0.85, 0.3, 1);
+  --n-top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* 黑曜石暗场光学设计令牌（Linear × Apple Pro Studio Dark） */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --n-bg: #0d0e12;
+  --n-surface: #15171d;
+  --n-surface-2: #1d2028;
+  --n-elevated: #191b22;
+  --n-obsidian: #07080a;
+  --n-obsidian-2: #14161c;
+
+  --n-ink-1: #f5f5f7;
+  --n-ink-2: #c8cad2;
+  --n-ink-3: #8e919d;
+  --n-ink-4: #686b76;
+  --n-ink-inv: #0d0e12;
+
+  --n-accent: #0a84ff;
+  --n-accent-soft: rgba(10, 132, 255, 0.18);
+  --n-green: #34d399;
+  --n-green-soft: rgba(52, 211, 153, 0.16);
+  --n-amber: #f3b652;
+  --n-amber-soft: rgba(243, 182, 82, 0.16);
+  --n-red: #f87171;
+  --n-red-soft: rgba(248, 113, 113, 0.16);
+
+  /* 七家前沿实验室官方暗场感知等亮色表 (COMPANY_THEME.dark) */
+  --co-openai: #34d399;
+  --co-anthropic: #f3b652;
+  --co-google: #f4776e;
+  --co-meta: #3ecae8;
+  --co-deepseek: #7ca0ff;
+  --co-alibaba: #ae8eff;
+  --co-xai: #e0e5ee;
+
+  --n-hairline: rgba(255, 255, 255, 0.085);
+  --n-hairline-strong: rgba(255, 255, 255, 0.15);
+  --n-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.36);
+  --n-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.52);
+  --n-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.68);
+  --n-top-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] ::selection {
+  background: rgba(10, 132, 255, 0.28);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--n-bg);
+  color: var(--n-ink-1);
+  font-family: var(--n-font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono {
+  font-family: var(--n-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgba(0, 113, 227, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

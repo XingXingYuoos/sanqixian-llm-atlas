@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
+  <title>三七弦 · 桌面科研工作台</title>
+  <script>
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get('theme');
+        var t = q === 'dark' || q === 'light' ? q : localStorage.getItem('sqx_native_theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/32x32.png">
+  <link rel="stylesheet" href="core/tokens.css">
+  <link rel="stylesheet" href="../sqx-math.css">
+  <link rel="stylesheet" href="../sqx-avatar-ring.css">
+  <link rel="stylesheet" href="desktop/desktop-app.css">
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      max-width: 100vw;
+      max-height: 100vh;
+      overflow: hidden;
+      background: var(--n-bg, #ffffff);
+      color: var(--n-ink-1, #1d1d1f);
+    }
+    #desktop-root {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+    .sqx-host-fallback {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 24px;
+      text-align: center;
+      color: var(--n-ink-3, #6e6e73);
+      font-size: 13px;
+      gap: 8px;
+    }
+    .sqx-host-fallback strong {
+      color: var(--n-ink-1, #1d1d1f);
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div id="desktop-root" aria-label="三七弦桌面科研工作台"></div>
+
+  <!-- 1. Data & helpers (CONTRACT.md Section 6 exact order) -->
+  <script src="../data.js"></script>
+  <script src="../kb.js"></script>
+  <script src="../sqx-benchmarks-data.js"></script>
+  <script src="../sqx-arena-data.js"></script>
+  <script src="../sqx-interviews-data.js"></script>
+  <script src="../learning-data.js"></script>
+  <script src="../sqx-math.js"></script>
+  <script src="../sqx-avatar-ring.js"></script>
+
+  <!-- 2. Core native engine -->
+  <script src="core/haptics-audio.js"></script>
+  <script src="core/spring-engine.js"></script>
+  <script src="core/data-adapter.js"></script>
+
+  <!-- 3. Desktop modules -->
+  <script src="desktop/command-palette.js"></script>
+  <script src="desktop/desktop-app.js"></script>
+
+  <!-- 4. Host bootstrap -->
+  <script>
+    (function () {
+      function applyHostTheme(theme) {
+        var next = theme === 'dark' ? 'dark' : 'light';
+        if (window.SQX_THEME && typeof window.SQX_THEME.setTheme === 'function') {
+          try { window.SQX_THEME.setTheme(next); } catch (_) {}
+        } else {
+          document.documentElement.dataset.theme = next;
+          try { localStorage.setItem('sqx_native_theme', next); } catch (_) {}
+          try { window.dispatchEvent(new CustomEvent('sqx-native-theme', { detail: { theme: next } })); } catch (_) {}
+        }
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', next === 'dark' ? '#0d0e12' : '#ffffff');
+      }
+
+      function boot() {
+        var root = document.getElementById('desktop-root');
+        if (!root) return;
+        if (window.SQX_DESKTOP_APP && typeof window.SQX_DESKTOP_APP.mount === 'function') {
+          window.SQX_DESKTOP_APP.mount(root);
+        } else {
+          root.innerHTML =
+            '<div class="sqx-host-fallback">' +
+              '<strong>三七弦桌面工作台未能挂载</strong>' +
+              '<span>请确认 desktop/desktop-app.js 与核心数据脚本已同步至当前运行目录。</span>' +
+            '</div>';
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+      } else {
+        boot();
+      }
+
+      window.addEventListener('message', function (ev) {
+        if (ev.origin !== window.location.origin) return;
+        var data = ev.data || {};
+        if (data.type === 'sqx-theme' && (data.theme === 'dark' || data.theme === 'light')) {
+          applyHostTheme(data.theme);
+        } else if (data.type === 'sqx-studio-open-palette' && window.SQX_DESKTOP_PALETTE && typeof window.SQX_DESKTOP_PALETTE.open === 'function') {
+          window.SQX_DESKTOP_PALETTE.open();
+        }
+      });
+
+      window.addEventListener('storage', function (ev) {
+        if (ev.key === 'sqx_native_theme' && (ev.newValue === 'dark' || ev.newValue === 'light')) {
+          document.documentElement.dataset.theme = ev.newValue;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', ev.newValue === 'dark' ? '#0d0e12' : '#ffffff');
+          try { window.dispatchEvent(new CustomEvent('sqx-native-theme', { detail: { theme: ev.newValue } })); } catch (_) {}
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

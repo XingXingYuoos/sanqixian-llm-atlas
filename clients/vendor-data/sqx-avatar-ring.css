@@ -1,0 +1,185 @@
+/* ============================================================================
+   三七弦 · 大模型展廊 — 七阶「双弦清墨」头像环样式 (sqx-avatar-ring.css)
+   款式 A（Apple 精准蓝）：轻盈无黑底赌筹圈、留足纯白气隙、适配浅/深底面与多尺寸
+   ============================================================================ */
+
+.sqx-ar-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.sqx-ar-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sqx-ar-core {
+  position: relative;
+  z-index: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #1d1d1f;
+  color: #f8f9fa;
+  box-shadow: inset 0 0 0 0.5px rgba(29, 29, 31, 0.08);
+}
+
+.sqx-ar-avatar.is-dark .sqx-ar-core {
+  background: #272b34;
+  color: #f8f9fa;
+  box-shadow: inset 0 0 0 0.6px rgba(255, 255, 255, 0.14);
+}
+
+.sqx-ar-core.is-photo {
+  background: #f5f5f7;
+  box-shadow: inset 0 0 0 0.75px rgba(29, 29, 31, 0.10);
+}
+
+.sqx-ar-mono {
+  font-family: var(--font-serif, 'Noto Serif SC', serif);
+  font-weight: 700;
+  line-height: 1;
+  color: #f8f9fa;
+  transform: translateY(-0.02em);
+}
+
+.sqx-ar-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 同行克制段位排印（用于学习中心、排行榜、个人主页） */
+.sqx-ar-tier-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-sans, 'Inter', 'Noto Sans SC', sans-serif);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sqx-ar-ink, #6e6e73);
+  white-space: nowrap;
+}
+
+.sqx-ar-tier-inline::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 11px;
+  background: rgba(29, 29, 31, 0.16);
+  margin-right: 4px;
+}
+
+.sqx-ar-t-short {
+  font-weight: 600;
+  color: var(--sqx-ar-ink-strong, #1d1d1f);
+}
+
+.sqx-ar-t-sep {
+  opacity: 0.42;
+}
+
+/* 学习中心首屏身份头行 */
+.sqx-dash-ident {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sqx-dash-ident-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sqx-dash-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sqx-dash-name-row .h-display {
+  margin: 0;
+}
+
+/* 排行榜七阶段位说明卡内置头像环预览 */
+.lb-tier-card.has-ring {
+  align-items: center;
+  text-align: center;
+  padding: 15px 8px 13px;
+  gap: 5px;
+}
+
+.lb-tier-card.has-ring .sqx-ar-avatar {
+  margin-bottom: 5px;
+}
+
+/* 排行榜个人横幅与表格作者单元 */
+.lb-me-ident {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.lb-user-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  vertical-align: middle;
+  min-width: 0;
+}
+
+.lb-user-cell-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+/* 顶栏登录态微型头像环 */
+.nav-center-link .sqx-ar-avatar.is-size-nav {
+  margin-right: 1px;
+}
+
+/* 同步校正排行榜高阶文字胶囊配色（去除旧暗黄，对齐款式 A 精准蓝/靛紫/玄墨） */
+.lb-tier-pill.lv-1 { background: rgba(110, 110, 115, 0.09); color: #515154; }
+.lb-tier-pill.lv-2 { background: rgba(100, 118, 140, 0.11); color: #3b4c5e; }
+.lb-tier-pill.lv-3 { background: rgba(2, 132, 199, 0.10); color: #0369a1; }
+.lb-tier-pill.lv-4 { background: rgba(0, 113, 227, 0.10); color: #0066cc; }
+.lb-tier-pill.lv-5 { background: rgba(79, 70, 229, 0.10); color: #4338ca; }
+.lb-tier-pill.lv-6 { background: rgba(29, 29, 31, 0.08); color: #1d1d1f; box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.24); }
+.lb-tier-pill.lv-7 { background: #14161c; color: #f5f5f7; box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.45); }
+
+@media (max-width: 640px) {
+  .sqx-dash-ident {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .sqx-dash-ident .sqx-ar-avatar.is-size-hero {
+    width: 58px !important;
+    height: 58px !important;
+  }
+  .sqx-dash-ident .sqx-ar-avatar.is-size-hero .sqx-ar-core {
+    width: 37.7px !important;
+    height: 37.7px !important;
+  }
+  .sqx-ar-tier-inline::before {
+    display: none;
+  }
+  .lb-me-ident {
+    gap: 11px;
+  }
+}

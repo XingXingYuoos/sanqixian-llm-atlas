@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sanqixian",
+  "version": "1.0.0",
+  "identifier": "com.sanqixian.llmgallery",
+  "build": {
+    "beforeDevCommand": "node scripts/sync-native-ui.mjs && node scripts/preview-server.mjs",
+    "devUrl": "http://127.0.0.1:8780/native/desktop.html",
+    "beforeBuildCommand": "node scripts/sync-native-ui.mjs",
+    "frontendDist": "../dist-web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "三七弦 · 大模型展廊",
+        "url": "native/desktop.html",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 390,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true,
+        "backgroundColor": "#ffffff"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' tauri: asset: https://asset.localhost; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://sanqixian.com https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: asset: https://asset.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://sanqixian.com https://sanqixian.cn https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none';"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Sanqixian LLM Gallery",
+    "longDescription": "Offline-first LLM architecture atlas, VRAM roofline workbench, operator IDE, and spaced-repetition flashcards.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}
