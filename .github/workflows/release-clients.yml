@@ -100,9 +100,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Setup Rust stable with Android arm64 target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -114,20 +111,27 @@ jobs:
           workspaces: 'clients/src-tauri -> target'
           prefix-key: 'android-arm64'
 
-      - name: Resolve Android SDK & NDK environment
+      - name: Resolve preinstalled Android SDK & NDK environment
         shell: bash
         run: |
           set -euo pipefail
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMGR="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          echo "Resolved sdkmanager=$SDKMGR"
+          (yes || true) | "$SDKMGR" --licenses >/dev/null || true
           NDK_DIR="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
           if [ -z "$NDK_DIR" ]; then
-            yes | sdkmanager "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0"
+            (yes || true) | "$SDKMGR" "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0"
             NDK_DIR="$ANDROID_HOME/ndk/26.3.11579264"
-          else
-            yes | sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null || true
           fi
           echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "Resolved ANDROID_HOME=$ANDROID_HOME"
           echo "Resolved NDK_HOME=$NDK_DIR"
+          ls -la "$ANDROID_HOME/build-tools" || true
 
       - name: Install CLI dependencies
         run: npm install --no-audit --no-fund
@@ -145,7 +149,9 @@ jobs:
         run: |
           set -euo pipefail
           npx tauri android init --ci
-          npx tauri icon src-tauri/icons/icon.png
+          cp src-tauri/icons/icon.png /tmp/sqx-icon-src.png
+          npx tauri icon /tmp/sqx-icon-src.png
+          rm -f /tmp/sqx-icon-src.png
           npx tauri android build --config src-tauri/tauri.mobile.conf.json --apk --target aarch64
 
       - name: Align & Sign Android APK for direct sideloading
