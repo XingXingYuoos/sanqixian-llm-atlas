@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. client-v1.0.0-alpha.1)'
+        description: 'Release tag (e.g. client-v1.0.2)'
         required: true
-        default: 'client-v1.0.0-alpha.1'
+        default: 'client-v1.0.2'
       publish_release:
         description: 'Publish Draft GitHub Release with SHA256SUMS'
         type: boolean
@@ -69,6 +69,8 @@ jobs:
         run: npx tauri build ${{ matrix.args }}
         env:
           CI: true
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4
@@ -76,9 +78,10 @@ jobs:
           name: sanqixian-${{ matrix.label }}
           if-no-files-found: error
           path: |
-            clients/src-tauri/target/**/release/bundle/nsis/*.exe
-            clients/src-tauri/target/**/release/bundle/msi/*.msi
+            clients/src-tauri/target/**/release/bundle/nsis/*.exe*
+            clients/src-tauri/target/**/release/bundle/msi/*.msi*
             clients/src-tauri/target/**/release/bundle/dmg/*.dmg
+            clients/src-tauri/target/**/release/bundle/macos/*.app.tar.gz*
 
   build-android:
     runs-on: ubuntu-latest
@@ -163,26 +166,31 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out-artifacts
+          APP_VER="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          echo "Resolved APP_VER=$APP_VER"
           RAW_APK="$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
           echo "Located raw APK: $RAW_APK"
           test -n "$RAW_APK"
           BT_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           KEYSTORE="/tmp/sqx-release.jks"
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+            echo "Using permanent release keystore from GitHub Secrets"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE"
             KS_PASS="${ANDROID_KEYSTORE_PASS:-sanqixian}"
             KS_ALIAS="${ANDROID_KEY_ALIAS:-sanqixian}"
           else
+            echo "WARNING: ANDROID_KEYSTORE_BASE64 not set; generating ephemeral preview keystore (fork fallback)"
             KS_PASS="sanqixian-preview-key"
             KS_ALIAS="sanqixian"
             keytool -genkeypair -v -keystore "$KEYSTORE" -storepass "$KS_PASS" -keypass "$KS_PASS" \
               -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Sanqixian, OU=LLM Gallery, O=Sanqixian, L=Guangzhou, ST=GD, C=CN"
           fi
+          APK_OUT="out-artifacts/Sanqixian_${APP_VER}_arm64.apk"
           "$BT_DIR/zipalign" -p -f 4 "$RAW_APK" /tmp/aligned.apk
           "$BT_DIR/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
-            --ks-key-alias "$KS_ALIAS" --out out-artifacts/Sanqixian_1.0.0_arm64.apk /tmp/aligned.apk
-          "$BT_DIR/apksigner" verify --verbose out-artifacts/Sanqixian_1.0.0_arm64.apk
+            --ks-key-alias "$KS_ALIAS" --out "$APK_OUT" /tmp/aligned.apk
+          "$BT_DIR/apksigner" verify --verbose "$APK_OUT"
           rm -f "$KEYSTORE" /tmp/aligned.apk
           ls -lh out-artifacts/
 
@@ -197,20 +205,174 @@ jobs:
     needs: [build-desktop, build-android]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-artifacts
 
-      - name: Generate SHA256SUMS.txt
+      - name: Generate SHA256SUMS.txt, tauri-updater.json, and latest.json
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           mkdir -p flat
-          find release-artifacts -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.apk' \) -exec cp {} flat/ \;
-          (cd flat && sha256sum * > SHA256SUMS.txt)
+          find release-artifacts -type f \( \
+            -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.apk' \
+            -o -name '*.sig' -o -name '*.app.tar.gz' \
+          \) -exec cp {} flat/ \;
+
+          (
+            cd flat
+            shopt -s nullglob
+            INSTALLERS=(*.exe *.msi *.dmg *.apk *.app.tar.gz)
+            if [ "${#INSTALLERS[@]}" -eq 0 ]; then
+              echo "No installer files found in flat/" >&2
+              exit 1
+            fi
+            sha256sum "${INSTALLERS[@]}" > SHA256SUMS.txt
+          )
+
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+
+          const flatDir = path.resolve('flat');
+          const confPath = path.resolve('clients/src-tauri/tauri.conf.json');
+          const conf = fs.existsSync(confPath) ? JSON.parse(fs.readFileSync(confPath, 'utf8')) : {};
+          const tag = (process.env.RELEASE_TAG || `client-v${conf.version || '1.0.2'}`).trim();
+          const version = String(conf.version || tag.replace(/^client-v/, '').replace(/^v/, '')).trim();
+          const pubDate = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+          const primaryBase = `https://sanqixian.com/downloads/${tag}`;
+          const mirrorBase = `https://sanqixian.cn/downloads/${tag}`;
+
+          const allFiles = fs.readdirSync(flatDir).sort();
+
+          function fileMeta(filename) {
+            if (!filename) return null;
+            const full = path.join(flatDir, filename);
+            if (!fs.existsSync(full)) return null;
+            const buf = fs.readFileSync(full);
+            const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+            return {
+              filename,
+              url: `${primaryBase}/${encodeURIComponent(filename)}`,
+              mirrorUrl: `${mirrorBase}/${encodeURIComponent(filename)}`,
+              sha256,
+              size: buf.length,
+            };
+          }
+
+          const exeFile =
+            allFiles.find((f) => f.endsWith('-setup.exe')) ||
+            allFiles.find((f) => f.endsWith('.exe')) ||
+            null;
+          const exeSigFile = exeFile && allFiles.includes(`${exeFile}.sig`)
+            ? `${exeFile}.sig`
+            : (allFiles.find((f) => f.endsWith('.exe.sig')) || null);
+          const msiFile = allFiles.find((f) => f.endsWith('.msi')) || null;
+          const dmgFile = allFiles.find((f) => f.endsWith('.dmg')) || null;
+          const macTarFile = allFiles.find((f) => f.endsWith('.app.tar.gz')) || null;
+          const macSigFile = macTarFile && allFiles.includes(`${macTarFile}.sig`)
+            ? `${macTarFile}.sig`
+            : (allFiles.find((f) => f.endsWith('.app.tar.gz.sig')) || null);
+          const apkFile = allFiles.find((f) => f.endsWith('.apk')) || null;
+
+          const updaterPlatforms = {};
+          if (exeFile && exeSigFile) {
+            updaterPlatforms['windows-x86_64'] = {
+              signature: fs.readFileSync(path.join(flatDir, exeSigFile), 'utf8').trim(),
+              url: `${primaryBase}/${encodeURIComponent(exeFile)}`,
+            };
+          } else {
+            console.warn('[release-manifests] WARNING: missing Windows .exe or .exe.sig for tauri-updater.json');
+          }
+
+          if (macTarFile && macSigFile) {
+            const macSig = fs.readFileSync(path.join(flatDir, macSigFile), 'utf8').trim();
+            const macUrl = `${primaryBase}/${encodeURIComponent(macTarFile)}`;
+            updaterPlatforms['darwin-aarch64'] = { signature: macSig, url: macUrl };
+            updaterPlatforms['darwin-x86_64'] = { signature: macSig, url: macUrl };
+          } else {
+            console.warn('[release-manifests] WARNING: missing macOS .app.tar.gz or .app.tar.gz.sig for tauri-updater.json');
+          }
+
+          const notes = `三七弦 · 大模型展廊 v${version}：内置桌面端 Tauri 2 Ed25519 原生签名自动更新与固定发布密钥 Android APK。`;
+
+          const tauriUpdater = {
+            version,
+            notes,
+            pub_date: pubDate,
+            platforms: updaterPlatforms,
+          };
+          fs.writeFileSync(
+            path.join(flatDir, 'tauri-updater.json'),
+            JSON.stringify(tauriUpdater, null, 2) + '\n',
+            'utf8'
+          );
+
+          const apkMeta = fileMeta(apkFile);
+          const exeMeta = fileMeta(exeFile);
+          const msiMeta = fileMeta(msiFile);
+          const dmgMeta = fileMeta(dmgFile);
+          const macTarMeta = fileMeta(macTarFile);
+
+          const installerFiles = allFiles
+            .filter((f) => /\.(exe|msi|dmg|apk)$/.test(f) || f.endsWith('.app.tar.gz'))
+            .map((f) => {
+              const m = fileMeta(f);
+              return { name: m.filename, sha256: m.sha256, size: m.size, url: m.url, mirrorUrl: m.mirrorUrl };
+            });
+
+          const latestManifest = {
+            version,
+            tag,
+            publishedAt: pubDate,
+            pub_date: pubDate,
+            notes,
+            downloadsBase: primaryBase,
+            mirrorDownloadsBase: mirrorBase,
+            android: apkMeta ? { version, ...apkMeta } : null,
+            windows: {
+              version,
+              ...(exeMeta || {}),
+              nsis: exeMeta,
+              msi: msiMeta,
+            },
+            macos: {
+              version,
+              ...(dmgMeta || {}),
+              dmg: dmgMeta,
+              updaterBundle: macTarMeta,
+            },
+            platforms: {
+              ...(apkMeta ? { 'android-arm64': apkMeta } : {}),
+              ...(exeMeta ? { 'windows-x86_64': exeMeta } : {}),
+              ...(msiMeta ? { 'windows-x86_64-msi': msiMeta } : {}),
+              ...(dmgMeta ? { 'darwin-universal': dmgMeta } : {}),
+            },
+            files: installerFiles,
+          };
+          fs.writeFileSync(
+            path.join(flatDir, 'latest.json'),
+            JSON.stringify(latestManifest, null, 2) + '\n',
+            'utf8'
+          );
+          EOF
+
           ls -lh flat/
           cat flat/SHA256SUMS.txt
+          cat flat/tauri-updater.json
+          cat flat/latest.json
 
       - name: Upload combined release bundle
         uses: actions/upload-artifact@v4
@@ -229,6 +391,6 @@ jobs:
 
             - 桌面端默认启动独立科研工作台（`native/desktop.html`），支持 Apple 浅色光学精瓷与 Linear 黑曜石暗场切换、`⌘K` 命令面板、154 模型五层架构解剖、显存带宽演算、算子离线自检与 86 张闪卡。
             - 移动端默认启动拇指手势学习端（`native/mobile.html`），支持左右滑卡与 3D 翻面、五层丝弦脊柱纵滑拨弦、防遮挡刻盘与 154 台旗舰优先离线架构展廊。
-            - 全部安装包均附 `SHA256SUMS.txt` 校验值；当前桌面端未附加商业代码签名证书，Android 预发布版采用自签名密钥，安装前请核对校验值。
+            - 桌面端内置 Tauri 2 原生 Ed25519 签名校验与自动更新（随包附 `tauri-updater.json` 与 `.sig` 签名文件）；Android APK 采用固定持久发布密钥签名，支持平滑覆盖升级；全部安装包附 `SHA256SUMS.txt` 与 `latest.json` 校验清单。
           files: flat/*
           draft: true

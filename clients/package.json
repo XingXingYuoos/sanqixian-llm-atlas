@@ -1,6 +1,6 @@
 {
   "name": "sanqixian-llm-gallery-client",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "description": "三七弦 · 大模型展廊（LLM GALLERY）原生双端桌面与移动客户端工程（Tauri 2 · Windows / macOS / Android / iOS PWA）",
   "type": "module",

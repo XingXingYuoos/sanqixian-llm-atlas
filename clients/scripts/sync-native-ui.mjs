@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Zero-dependency ESM standalone sync script for Sanqixian Native Dual-App:
- * - Syncs vendor-data/ (10 offline data/math/ring JS+CSS + 4 SIL OFL-1.1 WOFF2 fonts) -> dist-web/
+ * - Syncs vendor-data/ (16 offline data/math/ring JS+CSS + 4 SIL OFL-1.1 WOFF2 fonts) -> dist-web/
  * - Mirrors native-ui/ -> dist-web/native/ (removing stale files)
  * - Syncs icons (32x32, 128x128, icon-192, icon-512) -> dist-web/icons/
  * - Syncs client-shell/manifest.webmanifest and client-shell/sw.js -> dist-web/
@@ -113,12 +113,39 @@ const requiredFiles = [
   'native/core/haptics-audio.js',
   'native/core/spring-engine.js',
   'native/core/data-adapter.js',
+  'native/core/updater.js',
+  'native/core/cloud-sync.js',
+  'native/core/apple-viz.js',
+  'native/core/community-engine.js',
+  'native/core/srs-engine.js',
+  'native/shared/labs-studio.css',
+  'native/shared/labs-studio.js',
+  'native/shared/community-feed.css',
+  'native/shared/community-feed.js',
+  'native/shared/atlas-timeline.css',
+  'native/shared/atlas-timeline.js',
+  'native/desktop/desktop-overview.js',
+  'native/desktop/desktop-library.js',
+  'native/desktop/desktop-library.css',
+  'native/desktop/arena-live-flow.js',
+  'native/mobile/bubei-study.css',
+  'native/mobile/bubei-study.js',
+  'native/mobile/mobile-today-hub.js',
+  'native/mobile/mobile-today-hub.css',
   'data.js',
   'kb.js',
   'sqx-benchmarks-data.js',
   'sqx-arena-data.js',
   'sqx-interviews-data.js',
   'learning-data.js',
+  'sqx-deep-data.js',
+  'kb-component-inspector-data.js',
+  'sqx-dilemmas-pack.js',
+  'stories.js',
+  'sqx-roadmap-data.js',
+  'sqx-blog-data.js',
+  'sqx-radar-community-pack.js',
+  'sqx-bubei-corpus-pack.js',
   'sqx-math.js',
   'sqx-avatar-ring.js',
   'sqx-math.css',
@@ -148,8 +175,16 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+let appVersion = '1.0.2';
+try {
+  const tauriConf = JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+  if (tauriConf && tauriConf.version) appVersion = String(tauriConf.version);
+} catch (_) {
+  // Fallback to default appVersion when config cannot be read
+}
+
 const manifest = {
-  appVersion: '1.0.0',
+  appVersion,
   profile: 'native-standalone',
   nativeFileCount: nativeCount,
   vendorFileCount: vendorCount,

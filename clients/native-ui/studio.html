@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#f4f6fb">
   <title>三七弦 · 原生双端交互预览台</title>
   <script>
     (function () {
@@ -16,8 +16,8 @@
     })();
   </script>
   <link rel="icon" type="image/png" sizes="32x32" href="../icons/32x32.png">
-  <link rel="stylesheet" href="core/tokens.css">
-  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="core/tokens.css?v=262">
+  <link rel="stylesheet" href="studio.css?v=262">
 </head>
 <body>
   <div class="studio-shell" id="studio-shell" data-mode="dual">
@@ -45,29 +45,23 @@
       </div>
     </header>
 
-    <div class="studio-hintbar" aria-label="双端定位与交互说明">
-      <span class="hint-group hint-desktop">桌面工作台：⌘K 全局指令 · 拖拽双栏解剖五层架构 · 离线算子手撕与显存带宽演算</span>
-      <span class="hint-sep" aria-hidden="true"></span>
-      <span class="hint-group hint-mobile">手机伴侣：3 分钟前沿速报与直觉微练 · 3 秒口袋查参与单指显卡速算 · 312 模型实时榜</span>
-    </div>
-
     <main class="studio-stage" id="studio-stage">
-      <section class="desk-window" id="desk-window" aria-label="桌面科研工作台实时窗口">
+      <section class="desk-window" id="desk-window" aria-label="桌面客户端实时窗口">
         <div class="desk-chrome">
           <span class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="desk-chrome-title">三七弦 · 桌面科研工作台</span>
-          <span class="desk-chrome-meta">Desktop Native</span>
+          <span class="desk-chrome-title">三七弦 · 桌面端</span>
+          <span class="desk-chrome-meta">Desktop v2.6.2</span>
         </div>
         <iframe
           class="desk-frame"
           id="studio-desktop-frame"
-          title="三七弦桌面科研工作台"
-          src="desktop.html"
+          title="三七弦 · 桌面端"
+          src="desktop.html?v=262"
         ></iframe>
       </section>
 
       <div class="phone-stage-wrap" id="phone-stage-wrap">
-        <section class="phone-scale-box" id="phone-scale-box" aria-label="移动交互学习端实时预览">
+        <section class="phone-scale-box" id="phone-scale-box" aria-label="手机 App 实时预览">
           <div class="phone-chassis">
             <div class="phone-screen">
               <div class="phone-statusbar" aria-hidden="true">
@@ -78,8 +72,8 @@
               <iframe
                 class="phone-frame"
                 id="studio-mobile-frame"
-                title="三七弦移动交互学习端"
-                src="mobile.html"
+                title="三七弦 · 碎片刷题与知识卡片"
+                src="mobile.html?v=262"
               ></iframe>
               <div class="phone-homebar" aria-hidden="true"><span></span></div>
             </div>
@@ -88,27 +82,27 @@
 
         <aside class="mobile-guide" aria-label="手机端定位与交互说明">
           <div class="mobile-guide-head">
-            <span class="mobile-guide-title">手机 App · 口袋伴侣定位</span>
+            <span class="mobile-guide-title">手机 App · 碎片刷题与知识卡片</span>
             <span class="mobile-guide-dim">390 × 844</span>
           </div>
           <div class="gesture-pill">
-            <strong>今日 · 3 分钟前沿与直觉微练</strong>
-            <span>横滑最新前沿焦点，每天只推 3 张二选一直觉卡，零考卷压迫感。</span>
+            <strong>快刷 · 275 道大模型真题选择</strong>
+            <span>76 道微课原理、147 道七厂研发两难抉择、42 道排障情景与 10 道深潜核验，配目录抽屉随时直达。</span>
           </div>
           <div class="gesture-pill">
-            <strong>速查 · 3 秒口袋参数与显卡速算</strong>
-            <span>随时查清 154 台模型总参、激活、KV 与最低卡数，并支持双模型快比。</span>
+            <strong>卡片 · 322 张碎片微学习知识卡</strong>
+            <span>154 台模型速记、44 题面经 30 秒速记、32 术语、32 篇论文、32 技术节点、18 算子要点与 10 公式直觉。</span>
           </div>
           <div class="gesture-pill">
-            <strong>榜单 · 312 模型前沿口袋榜</strong>
-            <span>综合 ECI、开源权重、GPQA 科学与前沿数学四维切换，一眼看清格局。</span>
+            <strong>复盘 · 错题清零与 154/312 口袋速查</strong>
+            <span>答错自动入错题本原位重刷，内建 154 模型与 312 榜单速查显存底抽屉，可发往电脑端深挖。</span>
           </div>
           <div class="gesture-pill">
-            <strong>我的 · 电脑端深挖接力清单</strong>
-            <span>通勤路上收藏的模型与难题自动汇入深挖清单，回电脑端继续精研。</span>
+            <strong>桌面 · 学习 × 展廊与社区双域完整覆盖</strong>
+            <span>左侧顶栏切换「学习」（四路径课表、125 节点技能树、10 关微课 + 24 情景、18 题实时光流手撕、59 面经、5 篇专题、6 案排障）与「展廊与社区」（全站展廊、弦音社区、154 模型、312 榜单、4 座实验、演化轴、49 章故事与词典公式）。</span>
           </div>
           <div class="mobile-guide-foot">
-            与网页端（长文与社区）、桌面端（双栏架构与算子工作台）明确分工、各司其职。
+            三端产品统一对齐内核：四大学习路径跨端同步、艾宾浩斯 SRS 记忆曲线、三七弦 · 弦音社区七厂/四路径双维筛选与双向云端同步。
           </div>
         </aside>
       </div>
@@ -153,7 +147,7 @@
         currentTheme = next;
         document.documentElement.dataset.theme = next;
         if (themeMetaEl) {
-          themeMetaEl.setAttribute('content', next === 'dark' ? '#0d0e12' : '#f5f5f7');
+          themeMetaEl.setAttribute('content', next === 'dark' ? '#0c0e15' : '#f4f6fb');
         }
         themeBtns.forEach(function (btn) {
           var active = btn.getAttribute('data-theme-choice') === next;

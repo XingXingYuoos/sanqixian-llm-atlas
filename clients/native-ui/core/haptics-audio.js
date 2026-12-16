@@ -1,8 +1,8 @@
 /* ============================================================================
-   三七弦 · 原生双端触觉与克制微音效引擎 (haptics-audio.js)
-   契约：window.SQX_HAPTICS
-   原则：默认静音关闭（opt-in，持久化于 sqx_native_sfx）；开启后仅播放
-        18–60ms 阻尼丝弦/机械刻度微响，零持续背景音乐；移动端静默触发微震动。
+   三七弦 · 原生双端触觉与克制丝弦微音效引擎 (haptics-audio.js) v2.2 Editorial Craft
+   契约：window.SQX_HAPTICS / window.SQX_THEME
+   原则：默认静音关闭（opt-in，持久化于 sqx_native_sfx）；开启后仅在用户手势内
+        合成极克制阻尼丝弦/机械刻度微响（增益严格 ≤ 0.055），零外链音频、零持续背景音乐。
    ============================================================================ */
 (function (global) {
   'use strict';
@@ -11,6 +11,7 @@
   var audioCtx = null;
   var soundEnabled = false;
   var lastTickAt = 0;
+  var lastTapPluckAt = 0;
   var lastVibrateAt = 0;
 
   function safeGetStorage(key) {
@@ -275,6 +276,268 @@
     });
   }
 
+  /**
+   * Karplus-Strong-inspired damped silk-string harmonic voice:
+   * triangle fundamental + soft sine overtone swept through a decaying low-pass filter,
+   * strictly capped at gain <= 0.055 with zero external files or network calls.
+   */
+  function playSilkVoice(opts) {
+    if (!soundEnabled) return;
+    var ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    var cfg = opts || {};
+    var durMs = Math.max(18, Math.min(260, cfg.durMs || 110));
+    var durSec = durMs / 1000;
+    var delaySec = Math.max(0, (cfg.delayMs || 0) / 1000);
+    var peakGain = Math.max(0.004, Math.min(0.055, cfg.gain || 0.04));
+    var startFreq = Math.max(110, cfg.freq || 440);
+    var endFreq = Math.max(100, cfg.endFreq || startFreq);
+    var cutoffStart = Math.max(360, cfg.cutoffStart || (startFreq * 4.2));
+    var cutoffEnd = Math.max(240, cfg.cutoffEnd || (startFreq * 1.35));
+
+    try {
+      var t0 = ctx.currentTime + delaySec;
+      var attackSec = Math.min(0.0045, durSec * 0.12);
+      var tEnd = t0 + durSec;
+
+      var filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cutoffStart, t0);
+      filter.frequency.exponentialRampToValueAtTime(cutoffEnd, tEnd);
+      filter.Q.setValueAtTime(cfg.q || 1.15, t0);
+
+      var env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(peakGain, t0 + attackSec);
+      env.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+      var osc = ctx.createOscillator();
+      osc.type = cfg.type || 'triangle';
+      osc.frequency.setValueAtTime(startFreq, t0);
+      if (endFreq !== startFreq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, tEnd);
+      }
+
+      osc.connect(filter);
+      filter.connect(env);
+      env.connect(ctx.destination);
+
+      var overtoneOsc = null;
+      var overtoneGain = null;
+      if (cfg.harmonicRatio && cfg.harmonicGain) {
+        var overEnd = t0 + durSec * 0.72;
+        overtoneOsc = ctx.createOscillator();
+        overtoneOsc.type = 'sine';
+        overtoneOsc.frequency.setValueAtTime(startFreq * cfg.harmonicRatio + 0.6, t0);
+        if (endFreq !== startFreq) {
+          overtoneOsc.frequency.exponentialRampToValueAtTime(endFreq * cfg.harmonicRatio + 0.4, overEnd);
+        }
+        overtoneGain = ctx.createGain();
+        overtoneGain.gain.setValueAtTime(Math.min(0.45, cfg.harmonicGain), t0);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, overEnd);
+        overtoneOsc.connect(overtoneGain);
+        overtoneGain.connect(filter);
+        overtoneOsc.start(t0);
+        overtoneOsc.stop(overEnd + 0.006);
+      }
+
+      osc.onended = function () {
+        try {
+          osc.disconnect();
+          if (overtoneOsc) overtoneOsc.disconnect();
+          if (overtoneGain) overtoneGain.disconnect();
+          filter.disconnect();
+          env.disconnect();
+        } catch (_e) {
+          // Safe cleanup.
+        }
+      };
+
+      osc.start(t0);
+      osc.stop(tEnd + 0.006);
+    } catch (_err) {
+      // Never throw on autoplay or audio subsystem restrictions.
+    }
+  }
+
+  /**
+   * Subtle Sanqixian silk-string pentatonic micro-chimes.
+   * kind: 'know' | 'fuzzy' | 'forget' | 'reveal' | 'like' | 'tap' | 'complete'
+   */
+  function playStringPluck(kind) {
+    var k = String(kind || 'tap').trim().toLowerCase();
+
+    if (k === 'tap') {
+      var now = nowMs();
+      if (now - lastTapPluckAt < 24) return;
+      lastTapPluckAt = now;
+      vibrate(4);
+      playSilkVoice({
+        freq: 920,
+        endFreq: 540,
+        durMs: 22,
+        gain: 0.026,
+        type: 'triangle',
+        cutoffStart: 1850,
+        cutoffEnd: 620,
+        q: 1.4
+      });
+      return;
+    }
+
+    if (k === 'reveal') {
+      // Gentle D4 guqin open-string harmonic
+      vibrate(7);
+      playSilkVoice({
+        freq: 293.66,
+        endFreq: 293.0,
+        durMs: 118,
+        gain: 0.038,
+        type: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.32,
+        cutoffStart: 2200,
+        cutoffEnd: 680,
+        q: 1.2
+      });
+      return;
+    }
+
+    if (k === 'know') {
+      // Clear ascending D5 -> A5 pure fifth silk harmonic chime
+      vibrate([10, 20, 14]);
+      playSilkVoice({
+        freq: 587.33,
+        endFreq: 588.2,
+        durMs: 112,
+        gain: 0.044,
+        type: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.24,
+        cutoffStart: 3000,
+        cutoffEnd: 1100
+      });
+      playSilkVoice({
+        freq: 880.0,
+        endFreq: 881.5,
+        durMs: 148,
+        delayMs: 52,
+        gain: 0.048,
+        type: 'sine',
+        harmonicRatio: 1.5,
+        harmonicGain: 0.18,
+        cutoffStart: 3600,
+        cutoffEnd: 1400
+      });
+      return;
+    }
+
+    if (k === 'fuzzy') {
+      // Soft suspended G4 note
+      vibrate(9);
+      playSilkVoice({
+        freq: 394.5,
+        endFreq: 392.0,
+        durMs: 122,
+        gain: 0.038,
+        type: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.22,
+        cutoffStart: 1950,
+        cutoffEnd: 640
+      });
+      return;
+    }
+
+    if (k === 'forget') {
+      // Gentle palm-muted A3 low silk string (warm & restrained, never harsh)
+      vibrate([8, 16, 8]);
+      playSilkVoice({
+        freq: 222.0,
+        endFreq: 215.0,
+        durMs: 96,
+        gain: 0.040,
+        type: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.14,
+        cutoffStart: 1120,
+        cutoffEnd: 380,
+        q: 1.0
+      });
+      return;
+    }
+
+    if (k === 'like') {
+      // Bright short E5 sparkle with airy B5 overtone
+      vibrate(8);
+      playSilkVoice({
+        freq: 659.25,
+        endFreq: 661.0,
+        durMs: 76,
+        gain: 0.040,
+        type: 'sine',
+        harmonicRatio: 2,
+        harmonicGain: 0.24,
+        cutoffStart: 3400,
+        cutoffEnd: 1300
+      });
+      playSilkVoice({
+        freq: 987.77,
+        endFreq: 990.0,
+        durMs: 88,
+        delayMs: 36,
+        gain: 0.032,
+        type: 'sine',
+        cutoffStart: 3800,
+        cutoffEnd: 1500
+      });
+      return;
+    }
+
+    if (k === 'complete') {
+      // Serene 3-note pentatonic chord arpeggio (D5 -> E5 -> A5)
+      vibrate([12, 24, 14, 24, 18]);
+      playSilkVoice({
+        freq: 587.33,
+        durMs: 148,
+        delayMs: 0,
+        gain: 0.040,
+        type: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.22,
+        cutoffStart: 2800,
+        cutoffEnd: 960
+      });
+      playSilkVoice({
+        freq: 659.25,
+        durMs: 162,
+        delayMs: 68,
+        gain: 0.042,
+        type: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.20,
+        cutoffStart: 3100,
+        cutoffEnd: 1050
+      });
+      playSilkVoice({
+        freq: 880.0,
+        durMs: 215,
+        delayMs: 138,
+        gain: 0.048,
+        type: 'sine',
+        harmonicRatio: 1.5,
+        harmonicGain: 0.18,
+        cutoffStart: 3600,
+        cutoffEnd: 1280
+      });
+      return;
+    }
+
+    // Fallback to ultra-soft tap for any unrecognized kind
+    playStringPluck('tap');
+  }
+
   global.SQX_HAPTICS = {
     isSoundEnabled: isSoundEnabled,
     setSoundEnabled: setSoundEnabled,
@@ -282,7 +545,8 @@
     pluck: pluck,
     commitOk: commitOk,
     commitReview: commitReview,
-    flip: flip
+    flip: flip,
+    playStringPluck: playStringPluck
   };
 
   /* ============================================================================

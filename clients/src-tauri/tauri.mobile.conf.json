@@ -1,5 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "version": "1.0.2",
   "app": {
     "windows": [
       {
@@ -8,5 +9,8 @@
         "url": "native/mobile.html"
       }
     ]
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false
   }
 }

@@ -1,11 +1,15 @@
 /* ============================================================================
-   三七弦 · 物理弹簧与原生手势引擎 (spring-engine.js)
+   三七弦 · 物理弹簧与原生手势引擎 (spring-engine.js) v2.2 Editorial Craft
    契约：window.SQX_SPRING
    提供：
      - createSpring({ value, stiffness, damping, mass, onUpdate, onRest })
      - attachSwipeCard(el, { onDrag, onCommit, onCancel, onTap })
      - attachSnapSheet(sheetEl, handleEl, { detents, initial, onChange })
      - attachRulerScrubber(el, { values, index, onChange })
+     - attachSlidingIndicator(containerEl, itemSelector, indicatorClass)
+     - attachVerticalScrub(containerEl, itemSelector, options)
+     - attachGlidingPill(containerEl, itemSelector, activeClass, opts)
+     - attachCardSwipePhysics(cardEl, { thresholdX, thresholdY, onProgress, onCommit, enabled })
    ============================================================================ */
 (function (global) {
   'use strict';
@@ -1489,12 +1493,850 @@
     };
   }
 
+  /**
+   * Lightweight gliding spring pill indicator (.sqx-gliding-indicator) for
+   * segmented controls, tabs, and filter pills.
+   * Measures offsetLeft/offsetTop/offsetWidth/offsetHeight (with rect fallback)
+   * and glides via damped spring CSS transition with zero layout shift or overflow.
+   */
+  function attachGlidingPill(containerEl, itemSelector, activeClass, opts) {
+    if (!containerEl) {
+      return {
+        sync: function () {},
+        destroy: function () {}
+      };
+    }
+
+    var cfg = opts && typeof opts === 'object' ? opts : {};
+    var itemSel = (typeof itemSelector === 'string' && itemSelector.trim())
+      ? itemSelector.trim()
+      : 'button, a, [role="tab"], [data-tab]';
+    var rawActive = (typeof activeClass === 'string' && activeClass.trim())
+      ? activeClass.trim().replace(/^\./, '')
+      : 'is-active';
+    var pillClass = String(cfg.indicatorClass || 'sqx-gliding-indicator').trim();
+    var insetX = Number.isFinite(cfg.insetX) ? cfg.insetX : 0;
+    var insetY = Number.isFinite(cfg.insetY) ? cfg.insetY : 0;
+    var onSync = typeof cfg.onSync === 'function' ? cfg.onSync : null;
+
+    var doc = containerEl.ownerDocument || global.document;
+    var destroyed = false;
+    var hasSynced = false;
+    var createdByUs = false;
+    var pendingRaf = null;
+    var instantReleaseRaf = null;
+
+    var prevPosition = containerEl.style ? containerEl.style.position : '';
+    var adjustedPosition = false;
+    try {
+      var compPos = typeof global.getComputedStyle === 'function'
+        ? global.getComputedStyle(containerEl).position
+        : (containerEl.style ? containerEl.style.position : '');
+      if (!compPos || compPos === 'static') {
+        if (containerEl.style) {
+          containerEl.style.position = 'relative';
+          adjustedPosition = true;
+        }
+      }
+    } catch (_err) {
+      if (containerEl.style && !containerEl.style.position) {
+        containerEl.style.position = 'relative';
+        adjustedPosition = true;
+      }
+    }
+
+    var pill = null;
+    var primaryClass = pillClass.split(/\s+/)[0] || 'sqx-gliding-indicator';
+    if (typeof containerEl.querySelector === 'function') {
+      pill = containerEl.querySelector(':scope > .' + primaryClass) || containerEl.querySelector('.' + primaryClass);
+    }
+    if (!pill && doc && typeof doc.createElement === 'function') {
+      pill = doc.createElement('div');
+      pill.className = pillClass;
+      if (typeof pill.setAttribute === 'function') {
+        pill.setAttribute('aria-hidden', 'true');
+      }
+      if (containerEl.firstChild && typeof containerEl.insertBefore === 'function') {
+        containerEl.insertBefore(pill, containerEl.firstChild);
+      } else if (typeof containerEl.appendChild === 'function') {
+        containerEl.appendChild(pill);
+      }
+      createdByUs = true;
+    }
+
+    if (pill && pill.style) {
+      pill.style.position = 'absolute';
+      pill.style.top = '0';
+      pill.style.left = '0';
+      pill.style.pointerEvents = 'none';
+      pill.style.opacity = '0';
+      if (!pill.style.transition) {
+        pill.style.transition = 'transform 320ms cubic-bezier(0.22, 1.05, 0.36, 1), width 320ms cubic-bezier(0.22, 1.05, 0.36, 1), height 320ms cubic-bezier(0.22, 1.05, 0.36, 1), opacity 160ms ease';
+      }
+    }
+
+    function matchesActive(node) {
+      if (!node) return false;
+      if (node.classList && node.classList.contains(rawActive)) return true;
+      if (node.classList && (node.classList.contains('is-active') || node.classList.contains('active'))) return true;
+      if (typeof node.getAttribute === 'function') {
+        return node.getAttribute('aria-selected') === 'true'
+          || node.getAttribute('aria-pressed') === 'true'
+          || node.getAttribute('aria-current') === 'page'
+          || node.getAttribute('aria-current') === 'true'
+          || node.getAttribute('data-active') === 'true';
+      }
+      return false;
+    }
+
+    function findActiveItem() {
+      if (!containerEl || typeof containerEl.querySelectorAll !== 'function') return null;
+      var items = containerEl.querySelectorAll(itemSel);
+      if (!items || !items.length) return null;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] !== pill && items[i].classList && items[i].classList.contains(rawActive)) {
+          return items[i];
+        }
+      }
+      for (var j = 0; j < items.length; j++) {
+        if (items[j] !== pill && matchesActive(items[j])) {
+          return items[j];
+        }
+      }
+      return null;
+    }
+
+    function measureItem(el) {
+      if (!el) return null;
+      var w = el.offsetWidth || 0;
+      var h = el.offsetHeight || 0;
+      if (el.offsetParent === containerEl && (w > 0 || h > 0)) {
+        return {
+          x: (el.offsetLeft || 0) + insetX,
+          y: (el.offsetTop || 0) + insetY,
+          w: Math.max(0, w - insetX * 2),
+          h: Math.max(0, h - insetY * 2)
+        };
+      }
+      if (typeof el.getBoundingClientRect === 'function' && typeof containerEl.getBoundingClientRect === 'function') {
+        var cRect = containerEl.getBoundingClientRect();
+        var tRect = el.getBoundingClientRect();
+        if (tRect.width > 0 || tRect.height > 0) {
+          var sL = containerEl.scrollLeft || 0;
+          var sT = containerEl.scrollTop || 0;
+          var cL = containerEl.clientLeft || 0;
+          var cT = containerEl.clientTop || 0;
+          return {
+            x: (tRect.left - cRect.left) + sL - cL + insetX,
+            y: (tRect.top - cRect.top) + sT - cT + insetY,
+            w: Math.max(0, tRect.width - insetX * 2),
+            h: Math.max(0, tRect.height - insetY * 2)
+          };
+        }
+      }
+      if (w > 0 || h > 0) {
+        return {
+          x: (el.offsetLeft || 0) + insetX,
+          y: (el.offsetTop || 0) + insetY,
+          w: Math.max(0, w - insetX * 2),
+          h: Math.max(0, h - insetY * 2)
+        };
+      }
+      return null;
+    }
+
+    function sync(instant) {
+      if (destroyed || !pill || !pill.style) return;
+      var target = (instant && typeof instant === 'object') ? instant : findActiveItem();
+      var box = measureItem(target);
+      if (!box || box.w <= 0 || box.h <= 0) {
+        pill.style.opacity = '0';
+        return;
+      }
+
+      var shouldSnap = (instant === true) || !hasSynced;
+      if (shouldSnap && pill.classList) {
+        pill.classList.add('is-instant');
+      }
+
+      pill.style.width = box.w.toFixed(2) + 'px';
+      pill.style.height = box.h.toFixed(2) + 'px';
+      pill.style.transform = 'translate3d(' + box.x.toFixed(2) + 'px, ' + box.y.toFixed(2) + 'px, 0)';
+      pill.style.opacity = '1';
+      hasSynced = true;
+
+      if (shouldSnap && pill.classList) {
+        if (instantReleaseRaf !== null) caf(instantReleaseRaf);
+        instantReleaseRaf = raf(function () {
+          instantReleaseRaf = raf(function () {
+            instantReleaseRaf = null;
+            if (!destroyed && pill && pill.classList) {
+              pill.classList.remove('is-instant');
+            }
+          });
+        });
+      }
+
+      if (onSync) {
+        onSync(box, target);
+      }
+    }
+
+    function scheduleSync(instant) {
+      if (destroyed) return;
+      if (pendingRaf !== null) caf(pendingRaf);
+      pendingRaf = raf(function () {
+        pendingRaf = null;
+        if (!destroyed) sync(instant);
+      });
+    }
+
+    function onClick() {
+      scheduleSync(false);
+    }
+
+    function onResize() {
+      scheduleSync(true);
+    }
+
+    containerEl.addEventListener('click', onClick);
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('resize', onResize);
+    }
+
+    var resizeObserver = null;
+    if (typeof global.ResizeObserver === 'function') {
+      try {
+        resizeObserver = new global.ResizeObserver(function () {
+          if (!destroyed) scheduleSync(true);
+        });
+        resizeObserver.observe(containerEl);
+      } catch (_err) {
+        resizeObserver = null;
+      }
+    }
+
+    var mutationObserver = null;
+    if (typeof global.MutationObserver === 'function') {
+      try {
+        mutationObserver = new global.MutationObserver(function (records) {
+          if (destroyed) return;
+          for (var m = 0; m < records.length; m++) {
+            if (records[m].target !== pill) {
+              scheduleSync(false);
+              return;
+            }
+          }
+        });
+        mutationObserver.observe(containerEl, {
+          attributes: true,
+          subtree: true,
+          attributeFilter: ['class', 'aria-selected', 'aria-pressed', 'aria-current', 'data-active']
+        });
+      } catch (_err) {
+        mutationObserver = null;
+      }
+    }
+
+    // Immediate snap + post-layout alignment
+    sync(true);
+    scheduleSync(true);
+
+    function destroy() {
+      destroyed = true;
+      if (pendingRaf !== null) { caf(pendingRaf); pendingRaf = null; }
+      if (instantReleaseRaf !== null) { caf(instantReleaseRaf); instantReleaseRaf = null; }
+      containerEl.removeEventListener('click', onClick);
+      if (typeof global.removeEventListener === 'function') {
+        global.removeEventListener('resize', onResize);
+      }
+      if (resizeObserver && typeof resizeObserver.disconnect === 'function') {
+        resizeObserver.disconnect();
+      }
+      if (mutationObserver && typeof mutationObserver.disconnect === 'function') {
+        mutationObserver.disconnect();
+      }
+      if (createdByUs && pill && pill.parentNode) {
+        pill.parentNode.removeChild(pill);
+      }
+      if (adjustedPosition && containerEl.style) {
+        containerEl.style.position = prevPosition;
+      }
+    }
+
+    return {
+      sync: sync,
+      destroy: destroy
+    };
+  }
+
+  /**
+   * 1:1 3-direction touch/mouse pointer-drag card swipe physics for Mobile Bubeidanci:
+   *   - Right (dx > 0): 'know'
+   *   - Left  (dx < 0): 'forget'
+   *   - Up    (dy < 0): 'fuzzy'
+   * Cleanly yields vertical drags when inside a scrollable revealed card body,
+   * delivers live directional ratio feedback, spring fly-out, and elastic snap-back.
+   */
+  function attachCardSwipePhysics(cardEl, opts) {
+    if (!cardEl) {
+      return {
+        destroy: function () {},
+        triggerFlyOut: function (_dir, cb) { if (typeof cb === 'function') cb(_dir); },
+        reset: function () {}
+      };
+    }
+
+    var cfg = opts && typeof opts === 'object' ? opts : {};
+    var thresholdX = Number.isFinite(cfg.thresholdX) && cfg.thresholdX > 20 ? cfg.thresholdX : 92;
+    var thresholdY = Number.isFinite(cfg.thresholdY) && cfg.thresholdY > 20 ? cfg.thresholdY : 76;
+    var allowUpSwipe = cfg.allowUpSwipe !== false;
+    var onProgress = typeof cfg.onProgress === 'function' ? cfg.onProgress : null;
+    var onCommit = typeof cfg.onCommit === 'function' ? cfg.onCommit : null;
+    var onCancel = typeof cfg.onCancel === 'function' ? cfg.onCancel : null;
+    var onTap = typeof cfg.onTap === 'function' ? cfg.onTap : null;
+
+    function isEnabled() {
+      if (typeof cfg.enabled === 'function') {
+        try { return Boolean(cfg.enabled()); } catch (_err) { return true; }
+      }
+      return cfg.enabled !== false;
+    }
+
+    function normalizeDir(dir) {
+      var s = String(dir || '').trim().toLowerCase();
+      if (s === 'know' || s === 'right') return 'know';
+      if (s === 'forget' || s === 'left') return 'forget';
+      if (s === 'fuzzy' || s === 'up') return 'fuzzy';
+      return 'know';
+    }
+
+    var prevTouchAction = cardEl.style ? cardEl.style.touchAction : '';
+    if (cardEl.style) {
+      cardEl.style.touchAction = 'pan-y';
+    }
+
+    var destroyed = false;
+    var activePointerId = null;
+    var isTracking = false;
+    var isDragging = false;
+    var isCommitting = false;
+    var lockAxis = null; // 'x' | 'y' | null
+    var crossedThreshold = false;
+    var startedOnInteractive = false;
+    var scrollContainer = null;
+    var suppressNextClick = false;
+    var suppressClickUntil = 0;
+
+    var downClientX = 0;
+    var downClientY = 0;
+    var startX = 0;
+    var startY = 0;
+    var startTime = 0;
+    var curX = 0;
+    var curY = 0;
+    var maxDist = 0;
+    var samples = [];
+
+    var springX = null;
+    var springY = null;
+
+    function stopSprings() {
+      if (springX) { springX.stop(); springX = null; }
+      if (springY) { springY.stop(); springY = null; }
+    }
+
+    function isHardNoSwipe(target) {
+      if (!target || target === cardEl || typeof target.closest !== 'function') return false;
+      var found = target.closest('input, textarea, select, [data-no-swipe]');
+      return Boolean(found && found !== cardEl);
+    }
+
+    function isInteractiveEl(target) {
+      if (!target || target === cardEl || typeof target.closest !== 'function') return false;
+      var found = target.closest('button, a, input, textarea, select, label, [role="button"], [data-no-swipe]');
+      return Boolean(found && found !== cardEl);
+    }
+
+    function findScrollableContainer(startNode) {
+      var doc = cardEl.ownerDocument || global.document || null;
+      var body = doc ? doc.body : null;
+      var node = startNode;
+      while (node && node !== doc && node !== body) {
+        if (node.scrollHeight > node.clientHeight + 2) {
+          var oy = '';
+          try {
+            oy = typeof global.getComputedStyle === 'function' ? global.getComputedStyle(node).overflowY : '';
+          } catch (_err) {
+            oy = '';
+          }
+          if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') {
+            return node;
+          }
+        }
+        if (node === cardEl) break;
+        node = node.parentElement;
+      }
+      return null;
+    }
+
+    function computeState(dx, dy, axisOverride) {
+      var axis = axisOverride || lockAxis;
+      var dir = null;
+      var ratio = 0;
+
+      if (axis === 'y' || (!axis && allowUpSwipe && dy < -10 && Math.abs(dy) > Math.abs(dx))) {
+        if (dy < -10) {
+          dir = 'fuzzy';
+          ratio = clamp(Math.abs(dy) / thresholdY, 0, 1);
+        }
+      } else {
+        if (dx > 10) {
+          dir = 'know';
+          ratio = clamp(Math.abs(dx) / thresholdX, 0, 1);
+        } else if (dx < -10) {
+          dir = 'forget';
+          ratio = clamp(Math.abs(dx) / thresholdX, 0, 1);
+        }
+      }
+
+      return { dir: dir, ratio: ratio, dx: dx, dy: dy };
+    }
+
+    function applyTransform(dx, dy, extraOpacity, axisOverride) {
+      curX = dx;
+      curY = dy;
+      var axis = axisOverride || lockAxis;
+      var rot = axis === 'y'
+        ? clamp(dx * 0.024, -6, 6)
+        : clamp(dx * 0.044, -15, 15);
+      if (cardEl.style) {
+        cardEl.style.transform = 'translate3d(' + dx.toFixed(2) + 'px, ' + dy.toFixed(2) + 'px, 0) rotate(' + rot.toFixed(2) + 'deg)';
+        if (extraOpacity != null) {
+          cardEl.style.opacity = String(clamp(extraOpacity, 0, 1).toFixed(3));
+        }
+      }
+      var st = computeState(dx, dy, axis);
+      if (isDragging) {
+        if (st.ratio >= 1 && !crossedThreshold) {
+          crossedThreshold = true;
+          callHaptic('tick');
+        } else if (st.ratio < 0.85 && crossedThreshold) {
+          crossedThreshold = false;
+        }
+      }
+      if (onProgress) {
+        onProgress(st);
+      }
+    }
+
+    function pushSample(x, y, t) {
+      samples.push({ x: x, y: y, t: t });
+      var cutoff = t - 90;
+      while (samples.length > 2 && samples[0].t < cutoff) {
+        samples.shift();
+      }
+    }
+
+    function computeVelocity() {
+      if (samples.length < 2) return { vx: 0, vy: 0 };
+      var newest = samples[samples.length - 1];
+      var oldest = samples[0];
+      var dt = newest.t - oldest.t;
+      if (dt < 4) return { vx: 0, vy: 0 };
+      return {
+        vx: (newest.x - oldest.x) / dt,
+        vy: (newest.y - oldest.y) / dt
+      };
+    }
+
+    function reset() {
+      stopSprings();
+      isTracking = false;
+      isDragging = false;
+      isCommitting = false;
+      lockAxis = null;
+      crossedThreshold = false;
+      activePointerId = null;
+      curX = 0;
+      curY = 0;
+      if (cardEl.style) {
+        cardEl.style.transform = '';
+        cardEl.style.opacity = '';
+        cardEl.style.willChange = '';
+      }
+      if (onProgress) {
+        onProgress({ dir: null, ratio: 0, dx: 0, dy: 0 });
+      }
+    }
+
+    function springBack(vxMs, vyMs) {
+      stopSprings();
+      var startDx = curX;
+      var startDy = curY;
+
+      if (Math.abs(startDx) < 0.5 && Math.abs(startDy) < 0.5) {
+        curX = 0;
+        curY = 0;
+        lockAxis = null;
+        if (cardEl.style) {
+          cardEl.style.transform = '';
+          cardEl.style.opacity = '';
+          cardEl.style.willChange = '';
+        }
+        if (onProgress) onProgress({ dir: null, ratio: 0, dx: 0, dy: 0 });
+        return;
+      }
+
+      var restedX = false;
+      var restedY = false;
+
+      function checkDone() {
+        if (restedX && restedY && !destroyed) {
+          curX = 0;
+          curY = 0;
+          lockAxis = null;
+          if (cardEl.style) {
+            cardEl.style.transform = '';
+            cardEl.style.opacity = '';
+            cardEl.style.willChange = '';
+          }
+          if (onProgress) onProgress({ dir: null, ratio: 0, dx: 0, dy: 0 });
+        }
+      }
+
+      springX = createSpring({
+        value: startDx,
+        stiffness: 310,
+        damping: 25,
+        mass: 1,
+        onUpdate: function (val) {
+          curX = val;
+          applyTransform(curX, curY, null);
+        },
+        onRest: function () {
+          restedX = true;
+          checkDone();
+        }
+      });
+      springY = createSpring({
+        value: startDy,
+        stiffness: 310,
+        damping: 25,
+        mass: 1,
+        onUpdate: function (val) {
+          curY = val;
+          applyTransform(curX, curY, null);
+        },
+        onRest: function () {
+          restedY = true;
+          checkDone();
+        }
+      });
+
+      springX.impulse(clamp((vxMs || 0) * 1000, -1600, 1600));
+      springY.impulse(clamp((vyMs || 0) * 1000, -1400, 1400));
+      springX.setTarget(0);
+      springY.setTarget(0);
+    }
+
+    function runFlyOut(dir, vel, customCb, fireOnCommit) {
+      if (destroyed || isCommitting) return;
+      var normDir = normalizeDir(dir);
+      stopSprings();
+      isCommitting = true;
+      isTracking = false;
+      isDragging = false;
+      activePointerId = null;
+
+      var axis = normDir === 'fuzzy' ? 'y' : 'x';
+      lockAxis = axis;
+
+      var cardW = cardEl.offsetWidth || 340;
+      var cardH = cardEl.offsetHeight || 420;
+      var vw = global.innerWidth || 440;
+      var vh = global.innerHeight || 820;
+
+      var exitX = Math.max(cardW * 1.18, vw * 0.78, 350);
+      var exitY = Math.max(cardH * 1.05, vh * 0.62, 340);
+
+      var targetX = normDir === 'know' ? (exitX + 120) : (normDir === 'forget' ? -(exitX + 120) : curX * 0.4);
+      var targetY = normDir === 'fuzzy' ? -(exitY + 120) : (curY + clamp(((vel && vel.vy) || 0) * 160, -90, 90) - 18);
+
+      if (cardEl.style) {
+        cardEl.style.willChange = 'transform, opacity';
+      }
+
+      var finished = false;
+      function finishCommit() {
+        if (finished || destroyed) return;
+        finished = true;
+        stopSprings();
+        isCommitting = false;
+        if (cardEl.style) {
+          cardEl.style.willChange = '';
+        }
+        if (typeof customCb === 'function') {
+          customCb(normDir);
+        } else if (fireOnCommit && onCommit) {
+          onCommit(normDir);
+        }
+      }
+
+      function computeFlyOpacity() {
+        var progress = axis === 'y'
+          ? clamp(Math.abs(curY) / exitY, 0, 1)
+          : clamp(Math.abs(curX) / exitX, 0, 1);
+        return progress > 0.55 ? clamp(1 - ((progress - 0.55) / 0.45) * 0.85, 0.12, 1) : 1;
+      }
+
+      springX = createSpring({
+        value: curX,
+        stiffness: 360,
+        damping: 30,
+        mass: 1,
+        onUpdate: function (val) {
+          curX = val;
+          applyTransform(curX, curY, computeFlyOpacity(), axis);
+          if (axis === 'x' && Math.abs(curX) >= exitX) {
+            finishCommit();
+          }
+        },
+        onRest: function () {
+          if (axis === 'x') finishCommit();
+        }
+      });
+
+      springY = createSpring({
+        value: curY,
+        stiffness: 340,
+        damping: 30,
+        mass: 1,
+        onUpdate: function (val) {
+          curY = val;
+          applyTransform(curX, curY, computeFlyOpacity(), axis);
+          if (axis === 'y' && Math.abs(curY) >= exitY) {
+            finishCommit();
+          }
+        },
+        onRest: function () {
+          if (axis === 'y') finishCommit();
+        }
+      });
+
+      var vxMs = (vel && vel.vx) || 0;
+      var vyMs = (vel && vel.vy) || 0;
+      if (axis === 'x') {
+        var signX = normDir === 'know' ? 1 : -1;
+        springX.impulse(clamp(signX * Math.max(Math.abs(vxMs * 1000), 1050), -3000, 3000));
+        springY.impulse(clamp(vyMs * 700, -900, 900));
+      } else {
+        springY.impulse(clamp(-Math.max(Math.abs(vyMs * 1000), 1050), -3000, -1050));
+        springX.impulse(clamp(vxMs * 500, -700, 700));
+      }
+      springX.setTarget(targetX);
+      springY.setTarget(targetY);
+    }
+
+    function triggerFlyOut(dir, cb) {
+      runFlyOut(dir, { vx: 0, vy: 0 }, cb, typeof cb !== 'function');
+    }
+
+    function onClickCapture(e) {
+      if (!suppressNextClick) return;
+      suppressNextClick = false;
+      if (nowMs() <= suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') {
+          e.stopImmediatePropagation();
+        }
+      }
+    }
+
+    function onPointerDown(e) {
+      if (destroyed || isCommitting || !isEnabled()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (activePointerId !== null) return;
+      if (isHardNoSwipe(e.target)) return;
+
+      suppressNextClick = false;
+      if (Math.abs(curX) > 0.5 || Math.abs(curY) > 0.5) {
+        stopSprings();
+      }
+      activePointerId = e.pointerId;
+      isTracking = true;
+      isDragging = false;
+      lockAxis = null;
+      crossedThreshold = false;
+      startedOnInteractive = isInteractiveEl(e.target);
+      scrollContainer = findScrollableContainer(e.target);
+      downClientX = e.clientX;
+      downClientY = e.clientY;
+      startX = e.clientX - curX;
+      startY = e.clientY - curY;
+      startTime = nowMs();
+      maxDist = 0;
+      samples = [{ x: e.clientX, y: e.clientY, t: startTime }];
+    }
+
+    function onPointerMove(e) {
+      if (destroyed || !isTracking || e.pointerId !== activePointerId) return;
+      var t = nowMs();
+      var rawDx = e.clientX - downClientX;
+      var rawDy = e.clientY - downClientY;
+      var travel = Math.hypot(rawDx, rawDy);
+      if (travel > maxDist) maxDist = travel;
+      pushSample(e.clientX, e.clientY, t);
+
+      if (!isDragging) {
+        var absX = Math.abs(rawDx);
+        var absY = Math.abs(rawDy);
+
+        if (absX > 8 && absX >= absY * 1.1) {
+          lockAxis = 'x';
+        } else if (absY > 10 && absY > absX * 1.15) {
+          // Downward drag or scrollable card body -> yield cleanly to native scroll
+          if (!allowUpSwipe || rawDy > 0) {
+            isTracking = false;
+            activePointerId = null;
+            return;
+          }
+          if (scrollContainer && (scrollContainer.scrollHeight > scrollContainer.clientHeight + 2)) {
+            isTracking = false;
+            activePointerId = null;
+            return;
+          }
+          lockAxis = 'y';
+        } else {
+          return;
+        }
+
+        stopSprings();
+        isDragging = true;
+        suppressNextClick = true;
+        suppressClickUntil = t + 480;
+        if (cardEl.style) {
+          cardEl.style.willChange = 'transform';
+        }
+        safeSetPointerCapture(cardEl, e.pointerId);
+      }
+
+      if (lockAxis === 'x') {
+        var dxX = e.clientX - startX;
+        var dyX = (e.clientY - startY) * 0.36;
+        applyTransform(dxX, dyX, null, 'x');
+      } else {
+        var dxY = (e.clientX - startX) * 0.28;
+        var rawUpY = e.clientY - startY;
+        var dyY = rawUpY > 0 ? rubberBand(rawUpY, 44) : rawUpY;
+        applyTransform(dxY, dyY, null, 'y');
+      }
+    }
+
+    function finishPointer(e, cancelled) {
+      if (destroyed || !isTracking || e.pointerId !== activePointerId) return;
+      var wasDragging = isDragging;
+      var axis = lockAxis;
+      isTracking = false;
+      isDragging = false;
+      activePointerId = null;
+
+      var t = nowMs();
+      var duration = t - startTime;
+      pushSample(e.clientX, e.clientY, t);
+
+      if (!wasDragging) {
+        var travel = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
+        if (!cancelled && maxDist < 8 && travel < 8 && duration < 300) {
+          if (!startedOnInteractive && onTap) {
+            onTap();
+          }
+        }
+        return;
+      }
+
+      safeReleasePointerCapture(cardEl, e.pointerId);
+      suppressNextClick = true;
+      suppressClickUntil = t + 420;
+
+      var vel = computeVelocity();
+
+      if (cancelled) {
+        springBack(0, 0);
+        if (onCancel) onCancel();
+        return;
+      }
+
+      if (axis === 'x') {
+        if (curX >= thresholdX || (vel.vx > 0.52 && curX > 24)) {
+          runFlyOut('know', vel, null, true);
+          return;
+        }
+        if (curX <= -thresholdX || (vel.vx < -0.52 && curX < -24)) {
+          runFlyOut('forget', vel, null, true);
+          return;
+        }
+      } else if (axis === 'y' && allowUpSwipe) {
+        if (curY <= -thresholdY || (vel.vy < -0.52 && curY < -20)) {
+          runFlyOut('fuzzy', vel, null, true);
+          return;
+        }
+      }
+
+      springBack(vel.vx, vel.vy);
+      if (onCancel) onCancel();
+    }
+
+    function onPointerUp(e) { finishPointer(e, false); }
+    function onPointerCancel(e) { finishPointer(e, true); }
+    function onDragStart(e) { e.preventDefault(); }
+
+    cardEl.addEventListener('click', onClickCapture, true);
+    cardEl.addEventListener('pointerdown', onPointerDown);
+    cardEl.addEventListener('pointermove', onPointerMove);
+    cardEl.addEventListener('pointerup', onPointerUp);
+    cardEl.addEventListener('pointercancel', onPointerCancel);
+    cardEl.addEventListener('dragstart', onDragStart);
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('pointerup', onPointerUp);
+      global.addEventListener('pointercancel', onPointerCancel);
+    }
+
+    function destroy() {
+      destroyed = true;
+      stopSprings();
+      cardEl.removeEventListener('click', onClickCapture, true);
+      cardEl.removeEventListener('pointerdown', onPointerDown);
+      cardEl.removeEventListener('pointermove', onPointerMove);
+      cardEl.removeEventListener('pointerup', onPointerUp);
+      cardEl.removeEventListener('pointercancel', onPointerCancel);
+      cardEl.removeEventListener('dragstart', onDragStart);
+      if (typeof global.removeEventListener === 'function') {
+        global.removeEventListener('pointerup', onPointerUp);
+        global.removeEventListener('pointercancel', onPointerCancel);
+      }
+      if (cardEl.style) {
+        cardEl.style.touchAction = prevTouchAction;
+        cardEl.style.willChange = '';
+      }
+    }
+
+    return {
+      destroy: destroy,
+      triggerFlyOut: triggerFlyOut,
+      reset: reset
+    };
+  }
+
   global.SQX_SPRING = {
     createSpring: createSpring,
     attachSwipeCard: attachSwipeCard,
     attachSnapSheet: attachSnapSheet,
     attachRulerScrubber: attachRulerScrubber,
     attachSlidingIndicator: attachSlidingIndicator,
-    attachVerticalScrub: attachVerticalScrub
+    attachVerticalScrub: attachVerticalScrub,
+    attachGlidingPill: attachGlidingPill,
+    attachCardSwipePhysics: attachCardSwipePhysics
   };
 })(typeof window !== 'undefined' ? window : globalThis);

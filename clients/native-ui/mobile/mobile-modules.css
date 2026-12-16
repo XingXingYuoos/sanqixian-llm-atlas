@@ -3,9 +3,9 @@
    职责：按三栏独立域聚合导入，零遗留冲突规则
    ============================================================================ */
 
-@import url('./mobile-today.css');
-@import url('./mobile-pocket.css');
-@import url('./mobile-radar.css');
+@import url('./mobile-today.css?v=262');
+@import url('./mobile-pocket.css?v=262');
+@import url('./mobile-radar.css?v=262');
 
 /* 共享微工具类（与 core/tokens.css 对齐，供三栏按需复用） */
 .font-num {
