@@ -158,9 +158,10 @@
   outline-offset: 2px;
 }
 
-/* ==================== 3. 唯一核心行动卡（20px 清透液态光学卡 + 立体微光液态蓝 CTA） ==================== */
+/* ==================== 3. 唯一核心行动卡（20px 清透液态光学卡 + 四角色波动丝弦罗盘底纹 + 立体微光液态蓝 CTA） ==================== */
 .sqx-bb-hero {
   position: relative;
+  overflow: hidden;
   margin: 0 16px;
   padding: 20px 18px 16px;
   border-radius: var(--n-lg-radius-card, 20px);
@@ -173,7 +174,34 @@
   gap: 16px;
 }
 
+.sqx-bb-silk-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 128px;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0.58;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.72) 56%, transparent 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.72) 56%, transparent 100%);
+}
+
+:root[data-theme="dark"] .sqx-bb-silk-backdrop {
+  opacity: 0.72;
+}
+
+.sqx-bb-silk-backdrop svg,
+.sqx-bb-silk-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .sqx-bb-counters {
+  position: relative;
+  z-index: 1;
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
@@ -242,6 +270,8 @@
 
 /* 零态艾宾浩斯静默单行提示 */
 .sqx-bb-ebb-empty {
+  position: relative;
+  z-index: 1;
   width: 100%;
   padding-top: 12px;
   border-top: 1px solid var(--bb-line);
@@ -254,6 +284,8 @@
 
 /* 真实艾宾浩斯遗忘与保持曲线板块（仅已学 >= 1 展开） */
 .sqx-bb-ebbinghaus {
+  position: relative;
+  z-index: 1;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -334,6 +366,8 @@
 
 /* 立体微光液态苹果蓝主按钮 */
 .sqx-bb-cta {
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 48px;
   height: 48px;

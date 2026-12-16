@@ -635,6 +635,10 @@ body {
   will-change: transform;
 }
 
+.sqx-viz-silk-banner .sqx-silk-compass-wrap {
+  transform-box: view-box;
+}
+
 .sqx-viz-silk-banner .sqx-silk-compass {
   transform-box: view-box;
   transition: transform 840ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -647,10 +651,24 @@ body {
   will-change: transform;
 }
 
+.sqx-viz-silk-banner .sqx-silk-compass-ring,
+.sqx-viz-silk-banner .sqx-silk-compass-needle,
+.sqx-viz-silk-banner .sqx-silk-compass-arc {
+  transition: stroke 360ms ease;
+}
+
+.sqx-viz-silk-banner .sqx-silk-compass-dot {
+  transition: fill 360ms ease;
+}
+
 .sqx-viz-silk-banner .sqx-silk-strand {
   transform-box: view-box;
   transition: transform 740ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
   will-change: transform;
+}
+
+.sqx-viz-silk-banner .sqx-silk-vibe {
+  transform-box: view-box;
 }
 
 .sqx-viz-silk-banner .sqx-silk-dormant {
@@ -666,6 +684,11 @@ body {
 .sqx-viz-silk-banner .sqx-silk-aura {
   opacity: 0;
   transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sqx-viz-silk-banner .sqx-silk-pulse {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sqx-viz-silk-banner .sqx-silk-bead-halo,
@@ -714,6 +737,39 @@ body {
   100% { stroke-width: 1.70; opacity: 0.90; }
 }
 
+@keyframes sqxSilkPluckVibe {
+  0% { transform: translateY(0); }
+  14% { transform: translateY(-1.7px); }
+  30% { transform: translateY(1.25px); }
+  48% { transform: translateY(-0.72px); }
+  66% { transform: translateY(0.36px); }
+  84% { transform: translateY(-0.14px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes sqxSilkTravelPulse {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 156;
+  }
+  12% {
+    opacity: 0.92;
+  }
+  78% {
+    opacity: 0.86;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 36;
+  }
+}
+
+@keyframes sqxSilkCompassTune {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.036); }
+  100% { transform: scale(1); }
+}
+
 .sqx-viz-silk-banner .sqx-silk-strand.is-plucking .sqx-silk-aura {
   animation: sqxSilkPluckAura 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -722,20 +778,44 @@ body {
   animation: sqxSilkPluckLine 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+.sqx-viz-silk-banner .sqx-silk-strand.is-plucking .sqx-silk-vibe {
+  animation: sqxSilkPluckVibe 580ms ease-in-out forwards;
+  will-change: transform;
+}
+
+.sqx-viz-silk-banner .sqx-silk-strand.is-plucking .sqx-silk-pulse {
+  animation: sqxSilkTravelPulse 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sqx-viz-silk-banner .sqx-silk-compass-wrap.is-tuning {
+  animation: sqxSilkCompassTune 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sqx-viz-silk-banner .sqx-silk-field,
+  .sqx-viz-silk-banner .sqx-silk-compass-wrap,
   .sqx-viz-silk-banner .sqx-silk-compass,
   .sqx-viz-silk-banner .sqx-silk-compass-inner,
+  .sqx-viz-silk-banner .sqx-silk-compass-ring,
+  .sqx-viz-silk-banner .sqx-silk-compass-needle,
+  .sqx-viz-silk-banner .sqx-silk-compass-dot,
+  .sqx-viz-silk-banner .sqx-silk-compass-arc,
   .sqx-viz-silk-banner .sqx-silk-strand,
+  .sqx-viz-silk-banner .sqx-silk-vibe,
   .sqx-viz-silk-banner .sqx-silk-dormant,
   .sqx-viz-silk-banner .sqx-silk-lit,
   .sqx-viz-silk-banner .sqx-silk-aura,
+  .sqx-viz-silk-banner .sqx-silk-pulse,
   .sqx-viz-silk-banner .sqx-silk-bead-halo,
   .sqx-viz-silk-banner .sqx-silk-bead-ring,
   .sqx-viz-silk-banner .sqx-silk-bead-core,
   .sqx-viz-silk-banner .sqx-silk-bead-dim {
     transition: none !important;
     animation: none !important;
+  }
+  .sqx-viz-silk-banner .sqx-silk-pulse {
+    opacity: 0 !important;
   }
 }
 
@@ -789,277 +869,4 @@ svg .sqx-silk-fill {
 [aria-current="page"] svg .sqx-silk-fill,
 [aria-selected="true"] svg .sqx-silk-fill {
   fill: var(--n-icon-silk-active);
-}
-
-/* ==================== 三七弦 · 原生双端四角色轻丝光切角层 (#sqx-nrc-overlay) ==================== */
-
-#sqx-nrc-overlay {
-  --nrc-accent: #0071e3;
-  --nrc-accent-dark: #58acff;
-  --nrc-rgb: 0, 113, 227;
-  --nrc-rgb-dark: 88, 172, 255;
-  --nrc-color: var(--nrc-accent);
-  --nrc-color-rgb: var(--nrc-rgb);
-
-  position: fixed;
-  inset: 0;
-  z-index: 99990;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: rgba(244, 246, 251, 0.92);
-  backdrop-filter: saturate(150%) blur(10px);
-  -webkit-backdrop-filter: saturate(150%) blur(10px);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  opacity: 0;
-  transition: opacity 165ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity;
-}
-
-:root[data-theme="dark"] #sqx-nrc-overlay {
-  --nrc-color: var(--nrc-accent-dark);
-  --nrc-color-rgb: var(--nrc-rgb-dark);
-  background: rgba(11, 14, 22, 0.92);
-}
-
-#sqx-nrc-overlay.is-active {
-  opacity: 1;
-}
-
-#sqx-nrc-overlay.is-leaving {
-  opacity: 0;
-  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-#sqx-nrc-overlay.is-reduced {
-  transition: opacity 70ms linear;
-}
-
-#sqx-nrc-overlay .sqx-nrc-top-silk {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 3;
-  height: 2.5px;
-  background: linear-gradient(90deg, var(--nrc-color) 0%, var(--nrc-color) 70%, var(--n-gold) 100%);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-  pointer-events: none;
-}
-
-#sqx-nrc-overlay.is-active .sqx-nrc-top-silk {
-  transform: scaleX(1);
-}
-
-#sqx-nrc-overlay.is-reduced .sqx-nrc-top-silk {
-  transition-duration: 95ms;
-}
-
-#sqx-nrc-overlay .sqx-nrc-beam {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1;
-  width: 34vw;
-  min-width: 220px;
-  max-width: 440px;
-  background: linear-gradient(
-    90deg,
-    rgba(var(--nrc-color-rgb), 0) 0%,
-    rgba(var(--nrc-color-rgb), 0.075) 46%,
-    rgba(var(--nrc-color-rgb), 0.13) 54%,
-    rgba(var(--nrc-color-rgb), 0) 100%
-  );
-  transform: translate3d(calc(-100% - 16px), 0, 0);
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-  pointer-events: none;
-}
-
-:root[data-theme="dark"] #sqx-nrc-overlay .sqx-nrc-beam {
-  background: linear-gradient(
-    90deg,
-    rgba(var(--nrc-color-rgb), 0) 0%,
-    rgba(var(--nrc-color-rgb), 0.095) 46%,
-    rgba(var(--nrc-color-rgb), 0.16) 54%,
-    rgba(var(--nrc-color-rgb), 0) 100%
-  );
-}
-
-#sqx-nrc-overlay.is-active .sqx-nrc-beam {
-  transform: translate3d(calc(100vw + 16px), 0, 0);
-}
-
-#sqx-nrc-overlay.is-reduced .sqx-nrc-beam {
-  display: none;
-}
-
-#sqx-nrc-overlay .sqx-nrc-stage {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 100%;
-  padding: 28px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-}
-
-#sqx-nrc-overlay .sqx-nrc-stamp {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: min(560px, calc(100vw - 48px));
-  opacity: 0;
-  transform: translate3d(0, 8px, 0);
-  transition:
-    opacity 175ms cubic-bezier(0.22, 1, 0.36, 1) 35ms,
-    transform 235ms cubic-bezier(0.22, 1, 0.36, 1) 35ms;
-  will-change: opacity, transform;
-}
-
-#sqx-nrc-overlay.is-active .sqx-nrc-stamp {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
-#sqx-nrc-overlay.is-leaving .sqx-nrc-stamp {
-  opacity: 0;
-  transform: translate3d(0, -6px, 0);
-  transition:
-    opacity 165ms cubic-bezier(0.4, 0, 0.2, 1),
-    transform 175ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-#sqx-nrc-overlay.is-reduced .sqx-nrc-stamp {
-  transform: none;
-  transition: opacity 70ms linear;
-}
-
-#sqx-nrc-overlay .sqx-nrc-emblem {
-  display: block;
-  width: 26px;
-  height: 26px;
-  margin-bottom: 14px;
-  color: var(--nrc-color);
-  flex-shrink: 0;
-}
-
-#sqx-nrc-overlay .sqx-nrc-emblem-frame {
-  stroke: rgba(var(--nrc-color-rgb), 0.28);
-}
-
-:root[data-theme="dark"] #sqx-nrc-overlay .sqx-nrc-emblem-frame {
-  stroke: rgba(var(--nrc-color-rgb), 0.38);
-}
-
-#sqx-nrc-overlay .sqx-nrc-emblem .sqx-silk-stroke {
-  stroke: var(--n-icon-silk-active);
-  transition: none;
-}
-
-#sqx-nrc-overlay .sqx-nrc-kicker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-bottom: 10px;
-  font-family: var(--n-font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  line-height: 1.4;
-  color: var(--n-ink-2);
-  color: color-mix(in srgb, var(--nrc-color) 68%, var(--n-ink-1));
-}
-
-:root[data-theme="dark"] #sqx-nrc-overlay .sqx-nrc-kicker {
-  color: var(--nrc-color);
-}
-
-#sqx-nrc-overlay .sqx-nrc-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--nrc-color);
-  flex-shrink: 0;
-}
-
-#sqx-nrc-overlay .sqx-nrc-title {
-  margin: 0;
-  font-family: var(--n-font-serif);
-  font-size: clamp(26px, 3.2vw, 36px);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.24;
-  color: var(--n-ink-1);
-}
-
-#sqx-nrc-overlay .sqx-nrc-rule {
-  display: block;
-  width: 36px;
-  height: 1.5px;
-  margin: 14px 0 12px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--nrc-color) 0%, var(--n-gold) 100%);
-  opacity: 0.92;
-}
-
-#sqx-nrc-overlay .sqx-nrc-sub {
-  margin: 0;
-  max-width: 100%;
-  font-family: var(--n-font-sans);
-  font-size: 13.5px;
-  font-weight: 400;
-  line-height: 1.6;
-  letter-spacing: 0.015em;
-  color: var(--n-ink-2);
-  text-wrap: balance;
-}
-
-@media (max-width: 520px) {
-  #sqx-nrc-overlay .sqx-nrc-stage {
-    padding: 20px 18px;
-  }
-  #sqx-nrc-overlay .sqx-nrc-stamp {
-    max-width: calc(100vw - 36px);
-  }
-  #sqx-nrc-overlay .sqx-nrc-emblem {
-    margin-bottom: 12px;
-  }
-  #sqx-nrc-overlay .sqx-nrc-kicker {
-    font-size: 10.5px;
-    letter-spacing: 0.14em;
-    margin-bottom: 8px;
-  }
-  #sqx-nrc-overlay .sqx-nrc-title {
-    font-size: 23px;
-    letter-spacing: 0.02em;
-  }
-  #sqx-nrc-overlay .sqx-nrc-rule {
-    margin: 11px 0 10px;
-  }
-  #sqx-nrc-overlay .sqx-nrc-sub {
-    font-size: 12.5px;
-    line-height: 1.55;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #sqx-nrc-overlay .sqx-nrc-beam {
-    display: none !important;
-  }
-  #sqx-nrc-overlay .sqx-nrc-stamp {
-    transform: none !important;
-  }
 }

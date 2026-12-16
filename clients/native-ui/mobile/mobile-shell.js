@@ -903,13 +903,15 @@
 
   var TIER_ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
-  function renderProfileSilkBannerSafe(tierLevel, isDark) {
+  function renderProfileSilkBannerSafe(tierLevel, isDark, roleId) {
     var lv = Math.max(1, Math.min(7, Number(tierLevel) || 1));
     var themeStr = isDark ? 'dark' : 'light';
+    var activeRole = roleId || getUserRoleSafe();
     try {
       if (root.SQX_VIZ && typeof root.SQX_VIZ.renderSilkStringBanner === 'function') {
         var ext = root.SQX_VIZ.renderSilkStringBanner({
           tier: lv,
+          role: activeRole,
           theme: themeStr,
           compact: true,
           width: 360,
@@ -2856,6 +2858,49 @@
     }
 
     /* ==================== 7. Tab 5「我的」渲染与交互 ==================== */
+    var applyingMeRole = false;
+
+    function resolveUserRoleObj(roleId) {
+      var target = String(roleId || getUserRoleSafe()).trim().toLowerCase();
+      for (var k = 0; k < USER_ROLES.length; k++) {
+        if (USER_ROLES[k].id === target) return USER_ROLES[k];
+      }
+      return USER_ROLES[0];
+    }
+
+    function syncRoleControlInMe(roleOverride) {
+      var picked = resolveUserRoleObj(roleOverride);
+      if (!state.mountedTabs.me || !panes.me) return picked;
+      var activeGroup = panes.me.querySelector('.sqx-m-role-pills');
+      if (activeGroup) {
+        activeGroup.querySelectorAll('[data-role-opt]').forEach(function (b) {
+          var on = b.getAttribute('data-role-opt') === picked.id;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+      var lblEl = panes.me.querySelector('[data-me-role-label]');
+      if (lblEl) lblEl.textContent = picked.full;
+      var silkSlot = panes.me.querySelector('.sqx-m-profile-silk');
+      if (silkSlot) {
+        var synced = false;
+        try {
+          if (root.SQX_VIZ && typeof root.SQX_VIZ.syncSilkStringBannerRole === 'function') {
+            synced = Boolean(root.SQX_VIZ.syncSilkStringBannerRole(silkSlot, picked.id));
+          }
+        } catch (_) {}
+        if (!synced) {
+          var daily = getDailyGoalsSafe();
+          var cloud = getCloudStateSafe();
+          var cloudUser = cloud.loggedIn && cloud.user ? cloud.user : null;
+          var combinedXp = Math.max(Number(daily.xp) || 0, cloudUser ? (Number(cloudUser.xp) || 0) : 0);
+          var tierInfo = resolveTierState(combinedXp);
+          silkSlot.innerHTML = renderProfileSilkBannerSafe(tierInfo.level, getThemeSafe() === 'dark', picked.id);
+        }
+      }
+      return picked;
+    }
+
     function syncThemeControlInMe(themeOverride) {
       if (!state.mountedTabs.me) return;
       var curTheme = themeOverride || getThemeSafe();
@@ -3004,7 +3049,7 @@
       var updateParts = buildMeUpdateRowParts();
       var radarSvg = renderMasteryRadarSafe(radar, 168);
       var heatmapSvg = renderHeatmap7dSafe(daily.history7d);
-      var profileSilkSvg = renderProfileSilkBannerSafe(tierInfo.level, isDark);
+      var profileSilkSvg = renderProfileSilkBannerSafe(tierInfo.level, isDark, curRole);
       var tierRoman = TIER_ROMAN[Math.max(0, Math.min(6, (tierInfo.level || 1) - 1))] || 'I';
 
       var displayName = cloudUser
@@ -3228,7 +3273,7 @@
       var logoutBtn = panes.me.querySelector('[data-me-action="cloud-logout"]');
       if (logoutBtn) logoutBtn.addEventListener('click', triggerCloudLogout);
 
-      /* 绑定 4 角色学习方向选择 */
+      /* 绑定 4 角色学习方向选择（原地联动丝弦波纹与声学罗盘，零全屏遮罩） */
       var roleGroup = panes.me.querySelector('.sqx-m-role-pills');
       if (roleGroup) {
         roleGroup.addEventListener('click', function (e) {
@@ -3236,41 +3281,17 @@
           if (!pill) return;
           var nextRole = pill.getAttribute('data-role-opt');
           if (!nextRole || pill.classList.contains('is-active') || nextRole === getUserRoleSafe()) return;
-          var committed = false;
-          var commit = function () {
-            if (committed) return;
-            committed = true;
+          haptic('tick');
+          applyingMeRole = true;
+          try {
             setUserRoleSafe(nextRole);
-            var picked = USER_ROLES[0];
-            var activeGroup = (panes.me && panes.me.querySelector('.sqx-m-role-pills')) || roleGroup;
-            if (activeGroup) {
-              activeGroup.querySelectorAll('[data-role-opt]').forEach(function (b) {
-                var on = b.getAttribute('data-role-opt') === nextRole;
-                b.classList.toggle('is-active', on);
-                b.setAttribute('aria-checked', on ? 'true' : 'false');
-              });
-            }
-            for (var k = 0; k < USER_ROLES.length; k++) {
-              if (USER_ROLES[k].id === nextRole) {
-                picked = USER_ROLES[k];
-                break;
-              }
-            }
-            var lblEl = panes.me && panes.me.querySelector('[data-me-role-label]');
-            if (lblEl) lblEl.textContent = picked.full;
+          } finally {
+            applyingMeRole = false;
+          }
+          var picked = syncRoleControlInMe(nextRole);
+          syncHeaderAndBadges();
+          if (picked) {
             showToast('学习方向已设为「' + picked.full + '」');
-          };
-          var ceremony = root.SQX_NATIVE_ROLE_CEREMONY;
-          if (ceremony && typeof ceremony.play === 'function') {
-            try {
-              ceremony.play(nextRole, { isSwitch: true, onMidpoint: commit });
-            } catch (_) {
-              haptic('tick');
-              commit();
-            }
-          } else {
-            haptic('tick');
-            commit();
           }
         });
       }
@@ -3645,12 +3666,18 @@
     function onGlobalProgress() {
       scheduleReactiveRefresh();
     }
+    function onGlobalRole(e) {
+      if (applyingMeRole) return;
+      var nextRole = (e && e.detail && e.detail.role) ? e.detail.role : getUserRoleSafe();
+      syncHeaderAndBadges();
+      syncRoleControlInMe(nextRole);
+    }
     root.addEventListener('sqx-native-progress', onGlobalProgress);
     root.addEventListener('sqx-quiz-progress', onGlobalProgress);
     root.addEventListener('sqx-srs-change', onGlobalProgress);
     root.addEventListener('sqx-community-change', onGlobalProgress);
     root.addEventListener('sqx-desk-queue', onGlobalProgress);
-    root.addEventListener('sqx-native-role', onGlobalProgress);
+    root.addEventListener('sqx-native-role', onGlobalRole);
 
     function syncAvatarSurfaceInMe(isDark) {
       if (!state.mountedTabs.me) return;
@@ -3665,7 +3692,7 @@
       wireBrandFallback(avatarSlot);
       var silkSlot = panes.me.querySelector('.sqx-m-profile-silk');
       if (silkSlot) {
-        silkSlot.innerHTML = renderProfileSilkBannerSafe(tierInfo.level, Boolean(isDark));
+        silkSlot.innerHTML = renderProfileSilkBannerSafe(tierInfo.level, Boolean(isDark), getUserRoleSafe());
       }
     }
 
@@ -3719,7 +3746,7 @@
       root.removeEventListener('sqx-srs-change', onGlobalProgress);
       root.removeEventListener('sqx-community-change', onGlobalProgress);
       root.removeEventListener('sqx-desk-queue', onGlobalProgress);
-      root.removeEventListener('sqx-native-role', onGlobalProgress);
+      root.removeEventListener('sqx-native-role', onGlobalRole);
       root.removeEventListener('sqx-native-theme', onGlobalTheme);
       root.removeEventListener('sqx-cloud-auth', onGlobalCloud);
       if (unsubscribeUpdater) {

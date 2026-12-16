@@ -92,6 +92,9 @@
       } else if (root.localStorage) {
         root.localStorage.setItem('sqx_native_user_role_v1', found.id);
         root.localStorage.setItem('sqx_role_track', found.id);
+        if (typeof root.dispatchEvent === 'function' && typeof root.CustomEvent === 'function') {
+          root.dispatchEvent(new root.CustomEvent('sqx-native-role', { detail: { role: found.id } }));
+        }
       }
     } catch (_) {}
   }
@@ -957,19 +960,20 @@
   }
 
   /* ==================== 矢量艺术组件（优先 Squad E1 SQX_VIZ，内置高精兜底） ==================== */
-  function renderSilkBannerSafe(sceneId, isDarkApp) {
-    var sceneMeta = getSceneMeta(sceneId);
-    var bannerTheme = (isDarkApp || sceneMeta.isDarkHero) ? 'dark' : 'light';
+  function renderSilkBannerSafe(roleId, isDarkApp) {
+    var activeRole = getPathMeta(roleId || getActiveRoleId()).id;
+    var bannerTheme = isDarkApp ? 'dark' : 'light';
     var tier = getCurrentTierSafe();
 
     try {
       if (root.SQX_VIZ && typeof root.SQX_VIZ.renderSilkStringBanner === 'function') {
         var ext = root.SQX_VIZ.renderSilkStringBanner({
           tier: tier,
+          role: activeRole,
           theme: bannerTheme,
           compact: true,
-          width: 390,
-          height: 156,
+          width: 360,
+          height: 128,
         });
         if (typeof ext === 'string' && ext.indexOf('<svg') !== -1) {
           return ext;
@@ -978,28 +982,29 @@
     } catch (_) {}
 
     /* 内置三七弦 3 粗弦 + 7 细弦建筑声学矢量背景 */
-    var primaryStroke = bannerTheme === 'dark' ? '#e7d7b7' : (sceneId === 'paper' ? '#8c6d46' : (sceneId === 'mist' ? '#3b6ea5' : '#4a5568'));
-    var fineStroke = bannerTheme === 'dark' ? '#b89f74' : (sceneId === 'paper' ? '#bfa37a' : (sceneId === 'mist' ? '#6d94c2' : '#94a3b8'));
+    var roleMeta = getPathMeta(activeRole);
+    var primaryStroke = bannerTheme === 'dark' ? '#e7d7b7' : ((roleMeta && roleMeta.hex) || '#4a5568');
+    var fineStroke = bannerTheme === 'dark' ? '#b89f74' : '#94a3b8';
     var nodeFill = bannerTheme === 'dark' ? '#f3dfb6' : primaryStroke;
 
     return (
-      '<svg class="sqx-bb-silk-svg" viewBox="0 0 390 156" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">' +
+      '<svg class="sqx-bb-silk-svg" viewBox="0 0 360 128" preserveAspectRatio="xMaxYMid slice" fill="none" aria-hidden="true">' +
         /* 3 根主粗弦 */
-        '<path d="M-16 124 C 92 78, 224 44, 408 18" stroke="' + primaryStroke + '" stroke-width="1.35" stroke-opacity="0.34" stroke-linecap="round"/>' +
-        '<path d="M-16 138 C 102 92, 232 58, 408 32" stroke="' + primaryStroke + '" stroke-width="1.25" stroke-opacity="0.28" stroke-linecap="round"/>' +
-        '<path d="M-16 152 C 114 108, 240 74, 408 46" stroke="' + primaryStroke + '" stroke-width="1.15" stroke-opacity="0.22" stroke-linecap="round"/>' +
+        '<path d="M-16 102 C 84 64, 206 36, 376 14" stroke="' + primaryStroke + '" stroke-width="1.35" stroke-opacity="0.34" stroke-linecap="round"/>' +
+        '<path d="M-16 114 C 94 76, 214 48, 376 26" stroke="' + primaryStroke + '" stroke-width="1.25" stroke-opacity="0.28" stroke-linecap="round"/>' +
+        '<path d="M-16 125 C 106 88, 222 60, 376 38" stroke="' + primaryStroke + '" stroke-width="1.15" stroke-opacity="0.22" stroke-linecap="round"/>' +
         /* 7 根谐振细弦 */
-        '<path d="M-12 28 C 122 54, 256 78, 404 114" stroke="' + fineStroke + '" stroke-width="0.72" stroke-opacity="0.24"/>' +
-        '<path d="M-12 40 C 124 64, 258 88, 404 124" stroke="' + fineStroke + '" stroke-width="0.68" stroke-opacity="0.21"/>' +
-        '<path d="M-12 52 C 126 75, 260 98, 404 134" stroke="' + fineStroke + '" stroke-width="0.65" stroke-opacity="0.19"/>' +
-        '<path d="M-12 64 C 128 86, 262 108, 404 144" stroke="' + fineStroke + '" stroke-width="0.62" stroke-opacity="0.17"/>' +
-        '<path d="M-12 76 C 130 96, 264 118, 404 152" stroke="' + fineStroke + '" stroke-width="0.58" stroke-opacity="0.15"/>' +
-        '<path d="M-12 88 C 132 108, 266 128, 404 160" stroke="' + fineStroke + '" stroke-width="0.55" stroke-opacity="0.13"/>' +
-        '<path d="M-12 100 C 134 118, 268 136, 404 168" stroke="' + fineStroke + '" stroke-width="0.52" stroke-opacity="0.11"/>' +
+        '<path d="M-12 22 C 112 44, 236 64, 372 94" stroke="' + fineStroke + '" stroke-width="0.72" stroke-opacity="0.24"/>' +
+        '<path d="M-12 32 C 114 52, 238 72, 372 102" stroke="' + fineStroke + '" stroke-width="0.68" stroke-opacity="0.21"/>' +
+        '<path d="M-12 42 C 116 62, 240 80, 372 110" stroke="' + fineStroke + '" stroke-width="0.65" stroke-opacity="0.19"/>' +
+        '<path d="M-12 52 C 118 70, 242 88, 372 118" stroke="' + fineStroke + '" stroke-width="0.62" stroke-opacity="0.17"/>' +
+        '<path d="M-12 62 C 120 79, 244 96, 372 124" stroke="' + fineStroke + '" stroke-width="0.58" stroke-opacity="0.15"/>' +
+        '<path d="M-12 72 C 122 88, 246 104, 372 130" stroke="' + fineStroke + '" stroke-width="0.55" stroke-opacity="0.13"/>' +
+        '<path d="M-12 82 C 124 96, 248 112, 372 136" stroke="' + fineStroke + '" stroke-width="0.52" stroke-opacity="0.11"/>' +
         /* 声学共鸣节点 */
-        '<circle cx="298" cy="40" r="2.2" fill="' + nodeFill + '" fill-opacity="0.38"/>' +
-        '<circle cx="222" cy="70" r="1.8" fill="' + nodeFill + '" fill-opacity="0.30"/>' +
-        '<circle cx="334" cy="96" r="1.6" fill="' + fineStroke + '" fill-opacity="0.32"/>' +
+        '<circle cx="276" cy="34" r="2.2" fill="' + nodeFill + '" fill-opacity="0.38"/>' +
+        '<circle cx="206" cy="58" r="1.8" fill="' + nodeFill + '" fill-opacity="0.30"/>' +
+        '<circle cx="308" cy="78" r="1.6" fill="' + fineStroke + '" fill-opacity="0.32"/>' +
       '</svg>'
     );
   }
@@ -2577,8 +2582,9 @@
           '</div>' +
         '</section>' +
 
-        /* 第二段：唯一核心行动卡（今日新学 / 待复习 + 纯粹主按钮 + 零态克制记忆曲线） */
+        /* 第二段：唯一核心行动卡（四角色波动丝弦罗盘底纹 + 今日新学 / 待复习 + 纯粹主按钮 + 零态克制记忆曲线） */
         '<section class="sqx-bb-hero" aria-label="今日待学计划">' +
+          '<div class="sqx-bb-silk-backdrop" data-slot="bb-silk-banner" aria-hidden="true">' + renderSilkBannerSafe(activeRoleId, isDark) + '</div>' +
           '<div class="sqx-bb-counters">' +
             '<button type="button" class="sqx-bb-counter" data-bb-action="start-new" aria-label="今日新学 ' + plan.newRemaining + ' 项">' +
               '<span class="sqx-bb-counter-label">今日新学</span>' +
@@ -2646,6 +2652,128 @@
             }).join('') +
           '</div>' +
         '</section>';
+    }
+
+    function applyRoleSwitchInPlace(nextRole) {
+      if (destroyed) return;
+      var resolvedRole = getPathMeta(nextRole || getActiveRoleId()).id;
+      var pathBar = rootEl.querySelector('.sqx-bb-path-bar');
+      var silkHost = rootEl.querySelector('[data-slot="bb-silk-banner"]');
+      var newBtn = rootEl.querySelector('[data-bb-action="start-new"]');
+      var revBtn = rootEl.querySelector('[data-bb-action="start-review"]');
+      var modeList = rootEl.querySelector('.sqx-bb-mode-list');
+      var stagesWrap = rootEl.querySelector('.sqx-bb-stages-wrap');
+
+      if (!pathBar || !silkHost || !newBtn || !revBtn || !modeList || !stagesWrap) {
+        renderHome();
+        return;
+      }
+
+      /* 1. 原地更新四路径分段条选中态与 ARIA */
+      var pills = pathBar.querySelectorAll('.sqx-bb-path-pill');
+      for (var pi = 0; pi < pills.length; pi++) {
+        var pEl = pills[pi];
+        var isOn = pEl.getAttribute('data-bb-role') === resolvedRole;
+        pEl.classList.toggle('is-active', isOn);
+        pEl.setAttribute('aria-checked', isOn ? 'true' : 'false');
+      }
+
+      /* 2. 原地驱动 Live SVG 四角色波动丝弦 + 双环对旋声学罗盘，严禁重建节点截断旋转 */
+      var silkSynced = false;
+      try {
+        if (root.SQX_VIZ && typeof root.SQX_VIZ.syncSilkStringBannerRole === 'function') {
+          silkSynced = Boolean(root.SQX_VIZ.syncSilkStringBannerRole(silkHost, resolvedRole));
+        }
+      } catch (_) {}
+      if (!silkSynced) {
+        silkHost.innerHTML = renderSilkBannerSafe(resolvedRole, getThemeSafe() === 'dark');
+      }
+
+      /* 3. 重新计算今日计划与十关进度并原地同步 DOM */
+      var plan = readTodayPlanSafe();
+      var journey = getJourneyStagesSafe();
+
+      newBtn.setAttribute('aria-label', '今日新学 ' + plan.newRemaining + ' 项');
+      var newNumEl = newBtn.querySelector('.sqx-bb-counter-num');
+      if (newNumEl) newNumEl.textContent = String(plan.newRemaining);
+      var newSubEl = newBtn.querySelector('.sqx-bb-counter-sub');
+      if (plan.newDone > 0) {
+        var newSubText = '已完成 ' + plan.newDone + '/' + plan.newGoal;
+        if (newSubEl) {
+          newSubEl.textContent = newSubText;
+        } else {
+          var ns = document.createElement('span');
+          ns.className = 'sqx-bb-counter-sub font-num';
+          ns.textContent = newSubText;
+          newBtn.appendChild(ns);
+        }
+      } else if (newSubEl && newSubEl.parentNode) {
+        newSubEl.parentNode.removeChild(newSubEl);
+      }
+
+      revBtn.setAttribute('aria-label', '待复习 ' + plan.dueCount + ' 项');
+      var revNumEl = revBtn.querySelector('.sqx-bb-counter-num');
+      if (revNumEl) {
+        revNumEl.textContent = String(plan.dueCount);
+        revNumEl.classList.toggle('is-due', plan.dueCount > 0);
+        revNumEl.classList.toggle('is-calm', !(plan.dueCount > 0));
+      }
+      var revSubEl = revBtn.querySelector('.sqx-bb-counter-sub');
+      if (plan.reviewDone > 0) {
+        var revSubText = '已复 ' + plan.reviewDone;
+        if (revSubEl) {
+          revSubEl.textContent = revSubText;
+        } else {
+          var rs = document.createElement('span');
+          rs.className = 'sqx-bb-counter-sub font-num';
+          rs.textContent = revSubText;
+          revBtn.appendChild(rs);
+        }
+      } else if (revSubEl && revSubEl.parentNode) {
+        revSubEl.parentNode.removeChild(revSubEl);
+      }
+
+      var modeRows = modeList.querySelectorAll('.sqx-bb-mode-row[data-bb-mode]');
+      for (var mi = 0; mi < modeRows.length; mi++) {
+        var mKey = modeRows[mi].getAttribute('data-bb-mode');
+        var cntEl = modeRows[mi].querySelector('.sqx-bb-mode-row-cnt');
+        if (cntEl && mKey && plan.modeCounts && plan.modeCounts[mKey] != null) {
+          cntEl.textContent = String(plan.modeCounts[mKey]);
+        }
+      }
+
+      var stagesMetaEl = stagesWrap.querySelector('.sqx-bb-sec-meta');
+      if (stagesMetaEl) {
+        stagesMetaEl.textContent = journey.totalDone + ' / ' + journey.totalQ;
+      }
+      var stageMap = Object.create(null);
+      for (var si = 0; si < journey.stages.length; si++) {
+        stageMap[journey.stages[si].id] = journey.stages[si];
+      }
+      var stageChips = stagesWrap.querySelectorAll('.sqx-bb-stage-chip[data-bb-stage]');
+      for (var ci = 0; ci < stageChips.length; ci++) {
+        var chip = stageChips[ci];
+        var sid = chip.getAttribute('data-bb-stage');
+        var st = stageMap[sid];
+        if (!st) continue;
+        var pct = st.total > 0 ? Math.min(100, Math.round((st.done / st.total) * 100)) : 0;
+        var isDone = st.done >= st.total && st.total > 0;
+        chip.classList.toggle('is-done', isDone);
+        var fracEl = chip.querySelector('.sqx-bb-stage-frac');
+        if (fracEl) fracEl.textContent = st.done + '/' + st.total;
+        var fillEl = chip.querySelector('.sqx-bb-stage-bar-fill');
+        if (fillEl) fillEl.style.width = pct + '%';
+        var ringSvg = chip.querySelector('.sqx-bb-stage-ring');
+        if (ringSvg) {
+          var circles = ringSvg.querySelectorAll('circle');
+          if (circles.length >= 2) {
+            var circ = 2 * Math.PI * 7;
+            var offset = circ * (1 - Math.max(0, Math.min(100, pct)) / 100);
+            circles[1].setAttribute('stroke', isDone ? 'var(--bb-emerald)' : 'var(--bb-accent)');
+            circles[1].setAttribute('stroke-dashoffset', offset.toFixed(2));
+          }
+        }
+      }
     }
 
     /* ==================== 番茄钟与复习日历抽屉 ==================== */
@@ -3622,31 +3750,22 @@
     }
 
     /* ==================== 事件代理 ==================== */
+    var applyingLocalRole = false;
+
     function onRootClick(e) {
       var roleBtn = e.target.closest('[data-bb-role]');
       if (roleBtn) {
         var rid = roleBtn.getAttribute('data-bb-role');
         var curRid = getActiveRoleId();
         if (!rid || rid === curRid) return;
-        var committed = false;
-        var commit = function () {
-          if (committed) return;
-          committed = true;
+        playPluck('tap');
+        applyingLocalRole = true;
+        try {
           setActiveRoleId(rid);
-          if (!destroyed) renderHome();
-        };
-        var ceremony = root.SQX_NATIVE_ROLE_CEREMONY;
-        if (ceremony && typeof ceremony.play === 'function') {
-          try {
-            ceremony.play(rid, { isSwitch: true, onMidpoint: commit });
-          } catch (_) {
-            playPluck('tap');
-            commit();
-          }
-        } else {
-          playPluck('tap');
-          commit();
+        } finally {
+          applyingLocalRole = false;
         }
+        applyRoleSwitchInPlace(rid);
         return;
       }
 
@@ -3817,6 +3936,12 @@
       }
     }
 
+    function onExternalRole(e) {
+      if (destroyed || state.sessionOpen || applyingLocalRole) return;
+      var nextRole = (e && e.detail && e.detail.role) ? e.detail.role : getActiveRoleId();
+      applyRoleSwitchInPlace(nextRole);
+    }
+
     function onThemeChange() {
       if (!destroyed) {
         renderHome();
@@ -3832,7 +3957,7 @@
       root.addEventListener('sqx-native-progress', onExternalProgress);
       root.addEventListener('sqx-quiz-progress', onExternalProgress);
       root.addEventListener('sqx-srs-change', onExternalProgress);
-      root.addEventListener('sqx-native-role', onExternalProgress);
+      root.addEventListener('sqx-native-role', onExternalRole);
       root.addEventListener('sqx-native-theme', onThemeChange);
     }
 
@@ -3858,7 +3983,7 @@
         root.removeEventListener('sqx-native-progress', onExternalProgress);
         root.removeEventListener('sqx-quiz-progress', onExternalProgress);
         root.removeEventListener('sqx-srs-change', onExternalProgress);
-        root.removeEventListener('sqx-native-role', onExternalProgress);
+        root.removeEventListener('sqx-native-role', onExternalRole);
         root.removeEventListener('sqx-native-theme', onThemeChange);
       }
       if (sessionEl.parentNode) sessionEl.parentNode.removeChild(sessionEl);

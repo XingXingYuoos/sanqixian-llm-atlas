@@ -324,7 +324,16 @@
 
   function isDarkTheme() {
     try {
-      return document.documentElement && document.documentElement.dataset.theme === 'dark';
+      if (document.documentElement) {
+        var dt = document.documentElement.dataset ? document.documentElement.dataset.theme : '';
+        if (dt === 'dark' || dt === 'light') return dt === 'dark';
+        var attr = document.documentElement.getAttribute && document.documentElement.getAttribute('data-theme');
+        if (attr === 'dark' || attr === 'light') return attr === 'dark';
+      }
+      if (root.SQX_THEME && typeof root.SQX_THEME.getTheme === 'function') {
+        return root.SQX_THEME.getTheme() === 'dark';
+      }
+      return false;
     } catch (_) {
       return false;
     }
@@ -619,8 +628,8 @@
           tier: tierLevel,
           role: roleId,
           theme: dark ? 'dark' : 'light',
-          width: 1120,
-          height: 162
+          width: 1040,
+          height: 144
         });
         if (typeof res === 'string' && res.trim()) return res;
         if (res && res.outerHTML) return res.outerHTML;
@@ -632,13 +641,13 @@
       ? ['#7AA4FF', '#3ED1A4', '#E2BC72', '#A588FF']
       : ['#3961DF', '#139271', '#B68632', '#7048D6'];
     var dimStroke = dark ? 'rgba(234,230,222,0.22)' : 'rgba(28,25,23,0.18)';
-    var ys = [28, 60, 92, 124];
+    var ys = [24, 56, 88, 120];
     var paths = ys.map(function (y, idx) {
       var lit = idx === activeIdx;
-      return '<path d="M -20 ' + y + ' C 320 ' + (y + (idx % 2 ? 14 : -14)) + ', 740 ' + (y + (idx % 2 ? -12 : 12)) + ', 1180 ' + y + '"' +
-        ' stroke="' + (lit ? colors[idx] : dimStroke) + '" stroke-width="' + (lit ? '2.1' : '1.05') + '" opacity="' + (lit ? '0.88' : '0.45') + '"/>';
+      return '<path d="M -20 ' + y + ' C 290 ' + (y + (idx % 2 ? 13 : -13)) + ', 680 ' + (y + (idx % 2 ? -11 : 11)) + ', 1060 ' + y + '"' +
+        ' stroke="' + (lit ? colors[idx] : dimStroke) + '" stroke-width="' + (lit ? '2.0' : '1.0') + '" opacity="' + (lit ? '0.88' : '0.45') + '"/>';
     }).join('');
-    return '<svg class="sqx-ov-silk-svg" viewBox="0 0 1160 156" preserveAspectRatio="none" aria-hidden="true">' +
+    return '<svg class="sqx-ov-silk-svg" data-active-role="' + esc(roleId) + '" data-theme="' + (dark ? 'dark' : 'light') + '" viewBox="0 0 1040 144" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">' +
       '<g fill="none" stroke-linecap="round">' + paths + '</g>' +
     '</svg>';
   }
@@ -1936,6 +1945,8 @@
 
       var displayName = cloud.loggedIn ? cloud.name : '研究员';
       var todaySummary = getTodayQuietSummary(daily);
+      var tierLevel = Math.max(1, Number((daily && daily.tierLevel) || 1));
+      var silkBannerSvg = renderSilkStringBannerSafe(tierLevel, roleId, isDarkTheme());
 
       var roleButtonsHtml = ROLE_META.map(function (r) {
         var active = r.id === roleId;
@@ -1982,6 +1993,7 @@
               /* Zone 1 · Primacy Focus: Where am I + Single Next Step */
               '<section class="sqx-ov-focus-zone" data-slot="ov-hero-stage" data-active-role="' + esc(roleId) + '" aria-label="今日学习焦点">' +
                 '<header class="sqx-ov-top-bar">' +
+                  '<div class="sqx-ov-masthead-banner" data-slot="ov-silk-banner" aria-hidden="true">' + silkBannerSvg + '</div>' +
                   '<div class="sqx-ov-greet-row">' +
                     '<h1 class="sqx-ov-greeting">' + esc(getGreetingPrefix() + '，' + displayName) + '</h1>' +
                     (todaySummary ? '<span class="sqx-ov-today-stat font-mono">' + esc(todaySummary) + '</span>' : '') +
@@ -2012,11 +2024,52 @@
       }
     }
 
+    function syncSilkBannerRoleInPlace(nextRole) {
+      var bannerEl = hostEl.querySelector('[data-slot="ov-silk-banner"]');
+      if (!bannerEl) return;
+      var dark = isDarkTheme();
+      var targetTheme = dark ? 'dark' : 'light';
+      var liveSvg = bannerEl.querySelector('.sqx-viz-silk-banner');
+      var liveTheme = liveSvg ? liveSvg.getAttribute('data-theme') : '';
+      var themeMatches = !liveTheme || liveTheme === targetTheme;
+      var synced = false;
+      if (themeMatches && root.SQX_VIZ && typeof root.SQX_VIZ.syncSilkStringBannerRole === 'function') {
+        try {
+          synced = Boolean(root.SQX_VIZ.syncSilkStringBannerRole(bannerEl, nextRole));
+        } catch (_) {
+          synced = false;
+        }
+      }
+      if (!synced) {
+        var daily = getDailyData();
+        var tierLevel = Math.max(1, Number((daily && daily.tierLevel) || 1));
+        bannerEl.innerHTML = renderSilkStringBannerSafe(tierLevel, nextRole, dark);
+      }
+    }
+
+    function refreshSilkBannerTheme(themeHint) {
+      if (isDestroyed || viewMode !== 'learning' || !hostEl) return;
+      var bannerEl = hostEl.querySelector('[data-slot="ov-silk-banner"]');
+      if (!bannerEl) return;
+      var dark = themeHint === 'dark' ? true : (themeHint === 'light' ? false : isDarkTheme());
+      var targetTheme = dark ? 'dark' : 'light';
+      var svg = bannerEl.querySelector('.sqx-viz-silk-banner, .sqx-ov-silk-svg');
+      if (svg && svg.getAttribute('data-theme') === targetTheme) return;
+      var daily = getDailyData();
+      var tierLevel = Math.max(1, Number((daily && daily.tierLevel) || 1));
+      bannerEl.innerHTML = renderSilkStringBannerSafe(tierLevel, getCurrentRole(), dark);
+    }
+
     function applyRoleSwitchInPlace(nextRole) {
+      var stageEl = hostEl.querySelector('[data-slot="ov-hero-stage"]');
+      if (stageEl && stageEl.getAttribute('data-active-role') === nextRole) {
+        syncSilkBannerRoleInPlace(nextRole);
+        return;
+      }
+
       var mastered = collectMasteredSets();
       var recs = pickRecommendations(nextRole, mastered);
 
-      var stageEl = hostEl.querySelector('[data-slot="ov-hero-stage"]');
       if (stageEl) {
         stageEl.setAttribute('data-active-role', nextRole);
       }
@@ -2032,6 +2085,8 @@
           btns[i].setAttribute('aria-selected', isAct ? 'true' : 'false');
         }
       }
+
+      syncSilkBannerRoleInPlace(nextRole);
 
       var focusCta = hostEl.querySelector('[data-slot="ov-focus-cta"]');
       if (focusCta) focusCta.innerHTML = buildFocusCtaHtml(recs);
@@ -2055,25 +2110,9 @@
       if (act === 'set-role') {
         var r = btn.getAttribute('data-role');
         if (r && r !== getCurrentRole()) {
-          var committed = false;
-          var commit = function () {
-            if (committed) return;
-            committed = true;
-            setCurrentRole(r);
-            if (!isDestroyed) applyRoleSwitchInPlace(r);
-          };
-          var ceremony = root.SQX_NATIVE_ROLE_CEREMONY;
-          if (ceremony && typeof ceremony.play === 'function') {
-            try {
-              ceremony.play(r, { isSwitch: true, onMidpoint: commit });
-            } catch (_) {
-              haptic('tick');
-              commit();
-            }
-          } else {
-            haptic('tick');
-            commit();
-          }
+          haptic('tick');
+          setCurrentRole(r);
+          applyRoleSwitchInPlace(r);
         }
       } else if (act === 'next-quote') {
         quoteIdx = (quoteIdx + 1) % CLASSIC_QUOTES.length;
@@ -2283,6 +2322,16 @@
       }
     }
 
+    function onThemeChange(ev) {
+      if (isDestroyed) return;
+      var hint = ev && ev.detail && (ev.detail.theme === 'dark' || ev.detail.theme === 'light')
+        ? ev.detail.theme
+        : '';
+      if (viewMode === 'learning') {
+        refreshSilkBannerTheme(hint);
+      }
+    }
+
     function onExternalRefresh(ev) {
       if (isDestroyed || modalEl) return;
       if (viewMode === 'learning' && ev && ev.type === 'sqx-native-role' && ev.detail && ev.detail.role) {
@@ -2308,13 +2357,28 @@
       } catch (_) {}
     }
 
+    var themeObserver = null;
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      try {
+        themeObserver = new MutationObserver(function () {
+          refreshSilkBannerTheme('');
+        });
+        themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-theme']
+        });
+      } catch (_) {
+        themeObserver = null;
+      }
+    }
+
     hostEl.addEventListener('click', onClick);
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('resize', onResize);
     root.addEventListener('sqx-native-progress', onExternalRefresh);
     root.addEventListener('sqx-quiz-progress', onExternalRefresh);
     root.addEventListener('sqx-native-role', onExternalRefresh);
-    root.addEventListener('sqx-native-theme', onExternalRefresh);
+    root.addEventListener('sqx-native-theme', onThemeChange);
     root.addEventListener('sqx-cloud-auth', onExternalRefresh);
     root.addEventListener('sqx-desk-queue', onExternalRefresh);
     root.addEventListener('sqx-desk-queue-change', onExternalRefresh);
@@ -2329,13 +2393,17 @@
       if (typeof unsubCloud === 'function') {
         try { unsubCloud(); } catch (_) {}
       }
+      if (themeObserver) {
+        try { themeObserver.disconnect(); } catch (_) {}
+        themeObserver = null;
+      }
       hostEl.removeEventListener('click', onClick);
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('resize', onResize);
       root.removeEventListener('sqx-native-progress', onExternalRefresh);
       root.removeEventListener('sqx-quiz-progress', onExternalRefresh);
       root.removeEventListener('sqx-native-role', onExternalRefresh);
-      root.removeEventListener('sqx-native-theme', onExternalRefresh);
+      root.removeEventListener('sqx-native-theme', onThemeChange);
       root.removeEventListener('sqx-cloud-auth', onExternalRefresh);
       root.removeEventListener('sqx-desk-queue', onExternalRefresh);
       root.removeEventListener('sqx-desk-queue-change', onExternalRefresh);

@@ -1,5 +1,5 @@
-/* 三七弦 · 大模型展廊 — 原生双端离线缓存 Service Worker (v2.6.2) */
-const CACHE_NAME = 'sqx-client-v2-6-2';
+/* 三七弦 · 大模型展廊 — 原生双端离线缓存 Service Worker (v2.6.3) */
+const CACHE_NAME = 'sqx-client-v2-6-3';
 const CORE_ASSETS = [
   './',
   './manifest.webmanifest',
@@ -16,7 +16,6 @@ const CORE_ASSETS = [
   './native/core/apple-viz.js',
   './native/core/community-engine.js',
   './native/core/srs-engine.js',
-  './native/core/role-ceremony.js',
   './native/shared/labs-studio.css',
   './native/shared/labs-studio.js',
   './native/shared/community-feed.css',

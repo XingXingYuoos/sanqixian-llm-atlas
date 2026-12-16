@@ -1642,6 +1642,25 @@
      ========================================================================== */
 
   var SILK_ROLE_ORDER = ['researcher', 'engineer', 'beginner', 'product'];
+  var SILK_FIELD_ANGLES = [-2.85, 2.45, -2.35, 3.15];
+  var SILK_FIELD_SHIFTS = [-4.5, 2.8, 4.8, -3.2];
+
+  function getSilkRolePalettes(isDark) {
+    return [
+      { key: 'researcher', main: isDark ? '#7AA4FF' : '#3961DF', bright: isDark ? '#B8D0FF' : '#587EF0', deep: isDark ? '#4A6EC9' : '#2546B2' },
+      { key: 'engineer',   main: isDark ? '#3ED1A4' : '#139271', bright: isDark ? '#82EED2' : '#23B28C', deep: isDark ? '#208A6B' : '#0C6E54' },
+      { key: 'beginner',   main: isDark ? '#E2BC72' : '#B68632', bright: isDark ? '#F4DAA4' : '#D4A24A', deep: isDark ? '#9E7732' : '#855E1C' },
+      { key: 'product',    main: isDark ? '#A588FF' : '#7048D6', bright: isDark ? '#D0BFFF' : '#8E6AE6', deep: isDark ? '#6A4EB5' : '#522FB0' }
+    ];
+  }
+
+  function computeSilkRoleStep(prevIdx, nextIdx) {
+    var diff = nextIdx - prevIdx;
+    if (diff > 2) diff -= 4;
+    else if (diff < -2) diff += 4;
+    else if (diff === -2) diff = 2;
+    return diff;
+  }
 
   function normalizeSilkRole(role) {
     var r = String(role || 'researcher').trim().toLowerCase();
@@ -1729,19 +1748,14 @@
     if (activeIdx < 0) activeIdx = 0;
     var compact = Boolean(cfg.compact);
     var isDark = String(cfg.theme || 'light').trim().toLowerCase() === 'dark';
-    var w = Math.round(clamp(num(cfg.width, compact ? 360 : 640), 220, 1440));
-    var h = Math.round(clamp(num(cfg.height, compact ? 88 : 120), 56, 320));
+    var w = Math.round(clamp(num(cfg.width != null ? cfg.width : undefined, compact ? 360 : 640), 220, 1440));
+    var h = Math.round(clamp(num(cfg.height != null ? cfg.height : undefined, compact ? 128 : 120), 56, 320));
 
-    // Four role-calibrated ink palettes (harmonized with Sanqixian print-ink system)
-    var inkStroke = isDark ? '#EAE6DE' : '#1C1917';
-    var rolePalettes = [
-      { key: 'researcher', main: isDark ? '#7AA4FF' : '#3961DF', bright: isDark ? '#B2CCFF' : '#587EF0', deep: isDark ? '#4A6EC9' : '#2546B2' },
-      { key: 'engineer',   main: isDark ? '#3ED1A4' : '#139271', bright: isDark ? '#7CEAD0' : '#23B28C', deep: isDark ? '#208A6B' : '#0C6E54' },
-      { key: 'beginner',   main: isDark ? '#E2BC72' : '#B68632', bright: isDark ? '#F3D89F' : '#D4A24A', deep: isDark ? '#9E7732' : '#855E1C' },
-      { key: 'product',    main: isDark ? '#A588FF' : '#7048D6', bright: isDark ? '#CDBBFF' : '#8E6AE6', deep: isDark ? '#6A4EB5' : '#522FB0' }
-    ];
+    // Four role-calibrated print-ink palettes harmonized with Liquid Glass light & dark-obsidian canvases
+    var inkStroke = isDark ? '#E6ECF7' : '#161D2E';
+    var rolePalettes = getSilkRolePalettes(isDark);
     var activePal = rolePalettes[activeIdx];
-    var tickColor = isDark ? 'rgba(242, 239, 233, 0.14)' : 'rgba(28, 25, 23, 0.10)';
+    var tickColor = isDark ? 'rgba(226, 234, 248, 0.15)' : 'rgba(15, 38, 84, 0.11)';
 
     var cy = h * 0.50;
     var vSpread = h * (compact ? 0.34 : 0.36);
@@ -1756,31 +1770,36 @@
     ];
 
     // Field-level sweeping rotation & vertical breathing per role
-    var fieldAngles = [-2.85, 2.45, -2.35, 3.15];
-    var fieldShifts = [-4.5, 2.8, 4.8, -3.2];
-    var fieldRot = fieldAngles[activeIdx];
-    var fieldTy = fieldShifts[activeIdx] * (compact ? 0.55 : 1.0);
+    var fieldRot = SILK_FIELD_ANGLES[activeIdx];
+    var fieldTy = SILK_FIELD_SHIFTS[activeIdx] * (compact ? 0.55 : 1.0);
     var compassRot = activeIdx * 90;
     var innerCompassRot = -activeIdx * 60;
 
     // Build defs: whisper-soft over left greeting/switcher, luminous crescendo across the unobstructed right half
     var defsSvg = '<defs>'
       + '<linearGradient id="' + uid + '-dormant" x1="0" y1="0" x2="1" y2="0">'
-      + '<stop offset="0%" stop-color="' + inkStroke + '" stop-opacity="0.05"/>'
-      + '<stop offset="44%" stop-color="' + inkStroke + '" stop-opacity="0.18"/>'
-      + '<stop offset="76%" stop-color="' + inkStroke + '" stop-opacity="0.68"/>'
+      + '<stop offset="0%" stop-color="' + inkStroke + '" stop-opacity="0.04"/>'
+      + '<stop offset="42%" stop-color="' + inkStroke + '" stop-opacity="0.16"/>'
+      + '<stop offset="76%" stop-color="' + inkStroke + '" stop-opacity="0.66"/>'
       + '<stop offset="100%" stop-color="' + inkStroke + '" stop-opacity="0.22"/>'
       + '</linearGradient>';
 
     for (var gi = 0; gi < rolePalettes.length; gi++) {
       var rp = rolePalettes[gi];
       defsSvg += '<linearGradient id="' + uid + '-lit-' + gi + '" x1="0" y1="0" x2="1" y2="0">'
-        + '<stop offset="0%" stop-color="' + rp.deep + '" stop-opacity="0.05"/>'
+        + '<stop offset="0%" stop-color="' + rp.deep + '" stop-opacity="0.04"/>'
         + '<stop offset="38%" stop-color="' + rp.main + '" stop-opacity="' + (isDark ? '0.20' : '0.13') + '"/>'
         + '<stop offset="56%" stop-color="' + rp.main + '" stop-opacity="' + (isDark ? '0.64' : '0.48') + '"/>'
         + '<stop offset="74%" stop-color="' + rp.bright + '" stop-opacity="0.96"/>'
         + '<stop offset="88%" stop-color="' + rp.main + '" stop-opacity="0.90"/>'
         + '<stop offset="100%" stop-color="' + rp.deep + '" stop-opacity="0.28"/>'
+        + '</linearGradient>'
+        + '<linearGradient id="' + uid + '-pulse-' + gi + '" x1="0" y1="0" x2="1" y2="0">'
+        + '<stop offset="0%" stop-color="' + rp.bright + '" stop-opacity="0.08"/>'
+        + '<stop offset="32%" stop-color="' + rp.bright + '" stop-opacity="' + (isDark ? '0.32' : '0.24') + '"/>'
+        + '<stop offset="58%" stop-color="' + rp.bright + '" stop-opacity="' + (isDark ? '0.95' : '0.88') + '"/>'
+        + '<stop offset="86%" stop-color="' + (isDark ? '#FFFFFF' : rp.bright) + '" stop-opacity="' + (isDark ? '0.98' : '0.94') + '"/>'
+        + '<stop offset="100%" stop-color="' + rp.main + '" stop-opacity="0.22"/>'
         + '</linearGradient>'
         + '<radialGradient id="' + uid + '-glow-' + gi + '" cx="50%" cy="50%" r="50%">'
         + '<stop offset="0%" stop-color="' + rp.bright + '" stop-opacity="' + (isDark ? '0.56' : '0.42') + '"/>'
@@ -1789,37 +1808,41 @@
         + '</radialGradient>';
     }
 
-    defsSvg += '<radialGradient id="' + uid + '-ambient" cx="84%" cy="48%" r="44%">'
+    defsSvg += '<radialGradient id="' + uid + '-ambient" cx="' + (compact ? '82%' : '84%') + '" cy="' + (compact ? '48%' : '50%') + '" r="44%">'
       + '<stop offset="0%" stop-color="' + activePal.main + '" stop-opacity="' + (isDark ? '0.17' : '0.11') + '"/>'
       + '<stop offset="62%" stop-color="' + activePal.main + '" stop-opacity="0.025"/>'
       + '<stop offset="100%" stop-color="' + activePal.main + '" stop-opacity="0"/>'
       + '</radialGradient></defs>';
 
-    // Dual-ring precision acoustic compass anchored comfortably inside right showcase stage (zero occlusion at 1024px+)
-    var arcCx = w * (compact ? 0.80 : 0.84);
-    var arcCy = h * 0.50;
-    var arcR1 = h * 0.34;
-    var arcR2 = h * 0.47;
-    var arcRInner = h * 0.21;
+    // Dual-ring precision acoustic compass anchored inside right showcase stage (zero viewBox clipping on 360x128 & desktop)
+    var arcCx = w * (compact ? 0.82 : 0.84);
+    var arcCy = h * (compact ? 0.48 : 0.50);
+    var arcR1 = h * (compact ? 0.30 : 0.34);
+    var arcR2 = h * (compact ? 0.42 : 0.46);
+    var arcRInner = h * (compact ? 0.18 : 0.21);
     var innerArcLen = Math.PI * 2 * arcRInner;
-    var compassSvg = '<g class="sqx-silk-compass-wrap">'
+    var needleOut = compact ? 4.5 : 5.5;
+    var needleIn = compact ? 3.5 : 4.5;
+    var jewelR = compact ? '2.0' : '2.3';
+    var compassOrigin = fmt(arcCx, 1) + 'px ' + fmt(arcCy, 1) + 'px';
+    var compassSvg = '<g class="sqx-silk-compass-wrap" style="transform-origin:' + compassOrigin + ';">'
       // Outer ring rotates +90deg per role with 4 cardinal role ticks + active meridian jewel
       + '<g class="sqx-silk-compass" data-cx="' + fmt(arcCx, 1) + '" data-cy="' + fmt(arcCy, 1) + '"'
-      + ' style="transform-origin:' + fmt(arcCx, 1) + 'px ' + fmt(arcCy, 1) + 'px;transform:rotate(' + compassRot + 'deg);">'
+      + ' style="transform-origin:' + compassOrigin + ';transform:rotate(' + compassRot + 'deg);">'
       + '<circle class="sqx-silk-compass-ring" cx="' + fmt(arcCx, 1) + '" cy="' + fmt(arcCy, 1) + '" r="' + fmt(arcR1, 1) + '"'
       + ' fill="none" stroke="' + activePal.main + '" stroke-opacity="' + (isDark ? '0.32' : '0.26') + '" stroke-width="0.9" stroke-dasharray="2.4 3.6"/>'
       + '<circle cx="' + fmt(arcCx, 1) + '" cy="' + fmt(arcCy, 1) + '" r="' + fmt(arcR2, 1) + '"'
       + ' fill="none" stroke="' + tickColor + '" stroke-width="0.65"/>'
       // 4 cardinal harmonic notches matching the 4 roles
-      + '<line class="sqx-silk-compass-needle" x1="' + fmt(arcCx, 1) + '" y1="' + fmt(arcCy - arcR1 - 5.5, 1) + '" x2="' + fmt(arcCx, 1) + '" y2="' + fmt(arcCy - arcR1 + 4.5, 1) + '" stroke="' + activePal.main + '" stroke-opacity="0.82" stroke-width="1.35" stroke-linecap="round"/>'
-      + '<circle class="sqx-silk-compass-dot" cx="' + fmt(arcCx, 1) + '" cy="' + fmt(arcCy - arcR2, 1) + '" r="2.3" fill="' + activePal.main + '" fill-opacity="' + (isDark ? '0.90' : '0.78') + '"/>'
+      + '<line class="sqx-silk-compass-needle" x1="' + fmt(arcCx, 1) + '" y1="' + fmt(arcCy - arcR1 - needleOut, 1) + '" x2="' + fmt(arcCx, 1) + '" y2="' + fmt(arcCy - arcR1 + needleIn, 1) + '" stroke="' + activePal.main + '" stroke-opacity="0.82" stroke-width="1.35" stroke-linecap="round"/>'
+      + '<circle class="sqx-silk-compass-dot" cx="' + fmt(arcCx, 1) + '" cy="' + fmt(arcCy - arcR2, 1) + '" r="' + jewelR + '" fill="' + activePal.main + '" fill-opacity="' + (isDark ? '0.90' : '0.78') + '"/>'
       + '<line x1="' + fmt(arcCx + arcR1 - 3.5, 1) + '" y1="' + fmt(arcCy, 1) + '" x2="' + fmt(arcCx + arcR1 + 3.5, 1) + '" y2="' + fmt(arcCy, 1) + '" stroke="' + tickColor + '" stroke-width="0.85" stroke-linecap="round"/>'
       + '<line x1="' + fmt(arcCx, 1) + '" y1="' + fmt(arcCy + arcR1 - 3.5, 1) + '" x2="' + fmt(arcCx, 1) + '" y2="' + fmt(arcCy + arcR1 + 3.5, 1) + '" stroke="' + tickColor + '" stroke-width="0.85" stroke-linecap="round"/>'
       + '<line x1="' + fmt(arcCx - arcR1 - 3.5, 1) + '" y1="' + fmt(arcCy, 1) + '" x2="' + fmt(arcCx - arcR1 + 3.5, 1) + '" y2="' + fmt(arcCy, 1) + '" stroke="' + tickColor + '" stroke-width="0.85" stroke-linecap="round"/>'
       + '</g>'
       // Inner vernier arc counter-rotates -60deg per role for horological mechanical depth
       + '<g class="sqx-silk-compass-inner"'
-      + ' style="transform-origin:' + fmt(arcCx, 1) + 'px ' + fmt(arcCy, 1) + 'px;transform:rotate(' + innerCompassRot + 'deg);">'
+      + ' style="transform-origin:' + compassOrigin + ';transform:rotate(' + innerCompassRot + 'deg);">'
       + '<circle class="sqx-silk-compass-arc" cx="' + fmt(arcCx, 1) + '" cy="' + fmt(arcCy, 1) + '" r="' + fmt(arcRInner, 1) + '"'
       + ' fill="none" stroke="' + activePal.main + '" stroke-opacity="' + (isDark ? '0.46' : '0.36') + '" stroke-width="1.05" stroke-linecap="round"'
       + ' stroke-dasharray="' + fmt(innerArcLen * 0.34, 1) + ' ' + fmt(innerArcLen * 0.66, 1) + '"/>'
@@ -1832,7 +1855,7 @@
     var ticksSvg = '<line x1="' + fmt(w * 0.50, 1) + '" y1="' + topRailY + '" x2="' + fmt(w - 16, 1) + '" y2="' + topRailY + '" stroke="' + tickColor + '" stroke-width="0.6"/>'
       + '<line x1="' + fmt(w * 0.54, 1) + '" y1="' + botRailY + '" x2="' + fmt(w - 16, 1) + '" y2="' + botRailY + '" stroke="' + tickColor + '" stroke-width="0.6"/>';
 
-    // Render the 4 role strings (each with dormant stroke + lit luminous overlay + resonance beads)
+    // Render the 4 role strings (each with inner damped-vibe group, dormant + lit + traveling pulse + resonance beads)
     var strandsSvg = '';
     for (var si = 0; si < strandSpecs.length; si++) {
       var sp = strandSpecs[si];
@@ -1864,13 +1887,17 @@
       strandsSvg += '<g class="sqx-silk-strand' + (isLit ? ' is-lit' : '') + '"'
         + ' data-strand-idx="' + si + '" data-role-key="' + sp.role + '"'
         + ' style="transform-origin:' + originX + 'px ' + originY + 'px;transform:' + tf + ';">'
+        + '<g class="sqx-silk-vibe">'
         // Soft ambient aura path (visible when lit)
         + '<path class="sqx-silk-aura" d="' + pathD + '" fill="none" stroke="url(#' + uid + '-lit-' + si + ')" stroke-width="' + (compact ? '3.4' : '4.4') + '" stroke-linecap="round"/>'
         // Dormant hairline path
         + '<path class="sqx-silk-dormant" d="' + pathD + '" fill="none" stroke="url(#' + uid + '-dormant)" stroke-width="' + (compact ? '0.9' : '1.05') + '" stroke-linecap="round"/>'
         // Lit primary crisp strand path
         + '<path class="sqx-silk-lit" d="' + pathD + '" fill="none" stroke="url(#' + uid + '-lit-' + si + ')" stroke-width="' + (compact ? '1.45' : '1.75') + '" stroke-linecap="round"/>'
+        // Traveling luminous pulse sweeping left-to-right on role activation (pure GPU vector, zero filter/blur)
+        + '<path class="sqx-silk-pulse" d="' + pathD + '" fill="none" stroke="url(#' + uid + '-pulse-' + si + ')" stroke-width="' + (compact ? '1.8' : '2.15') + '" stroke-linecap="round" pathLength="100" stroke-dasharray="18 120" stroke-dashoffset="120"/>'
         + beadsSvg
+        + '</g>'
         + '</g>';
     }
 
@@ -1879,6 +1906,7 @@
     var fieldTf = 'translateY(' + fmt(fieldTy, 1) + 'px) rotate(' + fmt(fieldRot, 2) + 'deg)';
 
     return '<svg class="sqx-viz-svg sqx-viz-silk-banner" data-silk-uid="' + uid + '" data-active-role="' + activeRole + '"'
+      + ' data-compass-deg="' + compassRot + '" data-inner-deg="' + innerCompassRot + '"'
       + ' data-compact="' + (compact ? '1' : '0') + '" data-tier="' + tier + '" data-theme="' + (isDark ? 'dark' : 'light') + '"'
       + ' viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'
       + defsSvg
@@ -1892,39 +1920,59 @@
   }
 
   function syncSilkStringBannerRole(containerEl, nextRole) {
-    if (!containerEl || !containerEl.querySelector) return false;
-    var svg = containerEl.querySelector('.sqx-viz-silk-banner');
+    if (!containerEl) return false;
+    var svg = (containerEl.classList && containerEl.classList.contains('sqx-viz-silk-banner'))
+      ? containerEl
+      : (containerEl.querySelector ? containerEl.querySelector('.sqx-viz-silk-banner') : null);
     if (!svg) return false;
 
     var roleKey = normalizeSilkRole(nextRole);
-    if (svg.getAttribute('data-active-role') === roleKey) return true;
+    var prevRole = svg.getAttribute('data-active-role');
+    if (prevRole === roleKey) return true;
+
+    var prevIdx = SILK_ROLE_ORDER.indexOf(normalizeSilkRole(prevRole));
+    if (prevIdx < 0) prevIdx = 0;
     var activeIdx = SILK_ROLE_ORDER.indexOf(roleKey);
     if (activeIdx < 0) activeIdx = 0;
     var compact = svg.getAttribute('data-compact') === '1';
     var isDark = svg.getAttribute('data-theme') === 'dark';
 
-    svg.setAttribute('data-active-role', roleKey);
+    var step = computeSilkRoleStep(prevIdx, activeIdx);
+    var rawCompassDeg = svg.getAttribute('data-compass-deg');
+    var rawInnerDeg = svg.getAttribute('data-inner-deg');
+    var prevCompassDeg = (rawCompassDeg !== null && rawCompassDeg !== '' && Number.isFinite(Number(rawCompassDeg)))
+      ? Number(rawCompassDeg)
+      : (prevIdx * 90);
+    var prevInnerDeg = (rawInnerDeg !== null && rawInnerDeg !== '' && Number.isFinite(Number(rawInnerDeg)))
+      ? Number(rawInnerDeg)
+      : (-prevIdx * 60);
+    var nextCompassDeg = prevCompassDeg + step * 90;
+    var nextInnerDeg = prevInnerDeg - step * 60;
 
-    var roleColors = [
-      isDark ? '#7AA4FF' : '#3961DF',
-      isDark ? '#3ED1A4' : '#139271',
-      isDark ? '#E2BC72' : '#B68632',
-      isDark ? '#A588FF' : '#7048D6'
-    ];
-    var activeColor = roleColors[activeIdx];
+    svg.setAttribute('data-active-role', roleKey);
+    svg.setAttribute('data-compass-deg', String(nextCompassDeg));
+    svg.setAttribute('data-inner-deg', String(nextInnerDeg));
+
+    var rolePalettes = getSilkRolePalettes(isDark);
+    var activeColor = rolePalettes[activeIdx].main;
 
     // Smoothly rotate & shift the 4-string harmonic field
     var fieldEl = svg.querySelector('.sqx-silk-field');
-    var fieldAngles = [-2.85, 2.45, -2.35, 3.15];
-    var fieldShifts = [-4.5, 2.8, 4.8, -3.2];
     if (fieldEl) {
-      fieldEl.style.transform = 'translateY(' + fmt(fieldShifts[activeIdx] * (compact ? 0.55 : 1.0), 1) + 'px) rotate(' + fmt(fieldAngles[activeIdx], 2) + 'deg)';
+      fieldEl.style.transform = 'translateY(' + fmt(SILK_FIELD_SHIFTS[activeIdx] * (compact ? 0.55 : 1.0), 1) + 'px) rotate(' + fmt(SILK_FIELD_ANGLES[activeIdx], 2) + 'deg)';
     }
 
-    // Smoothly rotate outer acoustic compass (+90deg/role) & counter-rotate inner vernier arc (-60deg/role)
+    // Trigger subtle horological tuning pulse on compass wrap, then smoothly counter-rotate dual rings
+    var compassWrap = svg.querySelector('.sqx-silk-compass-wrap');
+    if (compassWrap) {
+      compassWrap.classList.remove('is-tuning');
+      void compassWrap.getBoundingClientRect();
+      compassWrap.classList.add('is-tuning');
+    }
+
     var compassEl = svg.querySelector('.sqx-silk-compass');
     if (compassEl) {
-      compassEl.style.transform = 'rotate(' + (activeIdx * 90) + 'deg)';
+      compassEl.style.transform = 'rotate(' + nextCompassDeg + 'deg)';
       var dashedRing = compassEl.querySelector('.sqx-silk-compass-ring');
       if (dashedRing) dashedRing.setAttribute('stroke', activeColor);
       var needle = compassEl.querySelector('.sqx-silk-compass-needle');
@@ -1934,7 +1982,7 @@
     }
     var innerCompassEl = svg.querySelector('.sqx-silk-compass-inner');
     if (innerCompassEl) {
-      innerCompassEl.style.transform = 'rotate(' + (-activeIdx * 60) + 'deg)';
+      innerCompassEl.style.transform = 'rotate(' + nextInnerDeg + 'deg)';
       var innerArc = innerCompassEl.querySelector('.sqx-silk-compass-arc');
       if (innerArc) innerArc.setAttribute('stroke', activeColor);
     }
@@ -1949,7 +1997,7 @@
       }
     }
 
-    // Reposition, tilt, light up the active strand and trigger a crisp harmonic pluck shimmer
+    // Reposition, tilt, light up the active strand and trigger harmonic pluck vibration + traveling pulse
     var strands = svg.querySelectorAll('.sqx-silk-strand');
     for (var i = 0; i < strands.length; i++) {
       var el = strands[i];

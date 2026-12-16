@@ -170,13 +170,40 @@
 }
 
 .sqx-ov-top-bar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 14px 4px 12px;
+  min-height: 118px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 15px;
   min-width: 0;
 }
 
+.sqx-ov-masthead-banner {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.88) 42%, rgba(0, 0, 0, 0.98) 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.88) 42%, rgba(0, 0, 0, 0.98) 88%, transparent 100%);
+}
+
+.sqx-ov-masthead-banner svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .sqx-ov-greet-row {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -197,13 +224,15 @@
 .sqx-ov-today-stat {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--n-ink-3);
+  color: var(--n-ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .sqx-ov-role-nav {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -300,13 +329,15 @@
 }
 
 .sqx-ov-quiet-nav {
+  position: relative;
+  z-index: 2;
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
   height: 32px;
   padding: 0 12px;
   border-radius: var(--n-r-pill);
-  color: var(--n-ink-3);
+  color: var(--n-ink-2);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 540;
