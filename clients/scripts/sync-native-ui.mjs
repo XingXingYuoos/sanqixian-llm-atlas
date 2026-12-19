@@ -175,7 +175,7 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-let appVersion = '1.0.2';
+let appVersion = '1.0.4';
 try {
   const tauriConf = JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'));
   if (tauriConf && tauriConf.version) appVersion = String(tauriConf.version);

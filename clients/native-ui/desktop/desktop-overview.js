@@ -628,8 +628,8 @@
           tier: tierLevel,
           role: roleId,
           theme: dark ? 'dark' : 'light',
-          width: 1040,
-          height: 144
+          width: 480,
+          height: 210
         });
         if (typeof res === 'string' && res.trim()) return res;
         if (res && res.outerHTML) return res.outerHTML;
@@ -1946,7 +1946,7 @@
       var displayName = cloud.loggedIn ? cloud.name : '研究员';
       var todaySummary = getTodayQuietSummary(daily);
       var tierLevel = Math.max(1, Number((daily && daily.tierLevel) || 1));
-      var silkBannerSvg = renderSilkStringBannerSafe(tierLevel, roleId, isDarkTheme());
+      var silkBannerSvg = renderSilkStringBannerSafe(tierLevel, roleId, true);
 
       var roleButtonsHtml = ROLE_META.map(function (r) {
         var active = r.id === roleId;
@@ -2027,7 +2027,7 @@
     function syncSilkBannerRoleInPlace(nextRole) {
       var bannerEl = hostEl.querySelector('[data-slot="ov-silk-banner"]');
       if (!bannerEl) return;
-      var dark = isDarkTheme();
+      var dark = true; // The focus surface stays dark in both themes.
       var targetTheme = dark ? 'dark' : 'light';
       var liveSvg = bannerEl.querySelector('.sqx-viz-silk-banner');
       var liveTheme = liveSvg ? liveSvg.getAttribute('data-theme') : '';
@@ -2051,7 +2051,7 @@
       if (isDestroyed || viewMode !== 'learning' || !hostEl) return;
       var bannerEl = hostEl.querySelector('[data-slot="ov-silk-banner"]');
       if (!bannerEl) return;
-      var dark = themeHint === 'dark' ? true : (themeHint === 'light' ? false : isDarkTheme());
+      var dark = true;
       var targetTheme = dark ? 'dark' : 'light';
       var svg = bannerEl.querySelector('.sqx-viz-silk-banner, .sqx-ov-silk-svg');
       if (svg && svg.getAttribute('data-theme') === targetTheme) return;

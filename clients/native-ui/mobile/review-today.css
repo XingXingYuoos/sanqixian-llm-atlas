@@ -1,0 +1,109 @@
+/* 三七弦 · 手机学习首页（精瓷画册 × 暗色丝弦仪表）— 仅作用于 .sqx-bb 首页，不改全局变量或其他页 */
+.sqx-bb { background: #f5f5f7; color: #141518; gap: 12px; padding: 6px 0 calc(96px + env(safe-area-inset-bottom, 0px)); }
+.sqx-bb .sqx-bb-topbar { padding: 2px 16px 0; min-height: 44px; }
+.sqx-bb .sqx-bb-top-date { font-size: 13px; font-weight: 500; color: #5c6270; letter-spacing: 0; }
+.sqx-bb .sqx-bb-util-actions { gap: 2px; }
+.sqx-bb .sqx-bb-icon-btn { min-width: 44px; min-height: 44px; height: 44px; color: #3a3f4b; }
+.sqx-bb .sqx-bb-icon-btn:not(.is-running) { width: 44px; }
+.sqx-bb .sqx-bb-icon-btn:hover, .sqx-bb .sqx-bb-icon-btn:active { background: rgba(20, 21, 24, 0.06); color: #141518; }
+.sqx-bb .sqx-bb-icon-btn.is-running { padding: 0 12px; background: rgba(217, 178, 100, 0.16); color: #8a6420; }
+.sqx-bb .sqx-bb-icon-btn:focus-visible, .sqx-bb .sqx-bb-path-pill:focus-visible, .sqx-bb .sqx-bb-mode-row:focus-visible, .sqx-bb .sqx-bb-stage-chip:focus-visible { outline: 2px solid #d9b264; outline-offset: 2px; }
+
+/* 四角色单行分段条（珍珠灰槽 + 白瓷激活片，触控 >= 44px） */
+.sqx-bb .sqx-bb-path-wrap { padding: 0 16px; }
+.sqx-bb .sqx-bb-path-bar { gap: 3px; padding: 3px; border-radius: 14px; background: rgba(20, 21, 24, 0.055); border: 1px solid rgba(20, 21, 24, 0.05); box-shadow: none; }
+.sqx-bb .sqx-bb-path-pill { min-height: 44px; height: 44px; padding: 0 6px; border-radius: 11px; font-size: 12.5px; font-weight: 500; color: #5c6270; }
+.sqx-bb .sqx-bb-path-pill.is-active { background: #ffffff; color: #141518; font-weight: 640; box-shadow: 0 1px 3px rgba(20, 21, 24, 0.08), inset 0 0 0 0.5px rgba(20, 21, 24, 0.05); }
+
+/* 唯一暗色丝弦仪表卡（深曜石 #141518 + 香槟暖金细弦 + 旋转罗盘 + 单一白底主按钮） */
+.sqx-bb .sqx-bb-hero { margin: 0 16px; padding: 18px 16px 15px; gap: 14px; border-radius: 20px; background: linear-gradient(180deg, #1a1c21 0%, #141518 100%); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 10px 26px rgba(20, 21, 24, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08); color: #f5f5f7; }
+.sqx-bb .sqx-bb-hero::before { content: ''; position: absolute; left: 20px; right: 20px; top: 0; height: 1px; z-index: 2; pointer-events: none; background: linear-gradient(90deg, transparent 0%, rgba(217, 178, 100, 0.72) 50%, transparent 100%); }
+.sqx-bb .sqx-bb-silk-backdrop { height: 140px; opacity: 0.72; -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.68) 60%, transparent 100%); mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.68) 60%, transparent 100%); }
+.sqx-bb .sqx-bb-counters { gap: 6px; padding: 2px 0 0; }
+.sqx-bb .sqx-bb-counter { min-height: 60px; padding: 4px 6px; border-radius: 12px; color: #f5f5f7; }
+.sqx-bb .sqx-bb-counter:active { background: rgba(255, 255, 255, 0.08); }
+.sqx-bb .sqx-bb-counter:focus-visible, .sqx-bb .sqx-bb-cta:focus-visible { outline: 2px solid #d9b264; outline-offset: 2px; }
+.sqx-bb .sqx-bb-counter-label { font-size: 12.5px; font-weight: 500; color: rgba(245, 245, 247, 0.68); }
+.sqx-bb .sqx-bb-counter-num { font-size: 38px; font-weight: 700; line-height: 1.05; color: #f5f5f7; }
+.sqx-bb .sqx-bb-counter-num.is-due { color: #d9b264; }
+.sqx-bb .sqx-bb-counter-num.is-calm { color: rgba(245, 245, 247, 0.38); }
+.sqx-bb .sqx-bb-counter-sub { font-size: 11.5px; color: rgba(245, 245, 247, 0.56); }
+.sqx-bb .sqx-bb-divider { height: 38px; background: rgba(255, 255, 255, 0.13); }
+.sqx-bb .sqx-bb-cta { min-height: 48px; height: 48px; border-radius: 14px; background: #ffffff; color: #141518; font-size: 15.5px; font-weight: 640; letter-spacing: -0.01em; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+.sqx-bb .sqx-bb-cta:hover, .sqx-bb .sqx-bb-cta:active { background: #efeff2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); }
+
+/* 暗色仪表内艾宾浩斯记忆曲线 / 零态提示 */
+.sqx-bb .sqx-bb-ebb-empty { padding-top: 11px; border-top: 1px solid rgba(255, 255, 255, 0.10); font-size: 12px; color: rgba(245, 245, 247, 0.58); }
+.sqx-bb .sqx-bb-ebbinghaus { padding: 10px 11px 9px; gap: 6px; border-radius: 13px; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.08); }
+.sqx-bb .sqx-bb-ebb-title { font-size: 12px; color: rgba(245, 245, 247, 0.88); }
+.sqx-bb .sqx-bb-ebb-total { font-size: 11.5px; color: rgba(245, 245, 247, 0.62); }
+.sqx-bb .sqx-bb-ebb-leg { font-size: 11px; color: rgba(245, 245, 247, 0.66); }
+.sqx-bb .sqx-bb-ebb-leg b { color: #f5f5f7; }
+.sqx-bb .sqx-bb-hero .sqx-bb-ebb-dot.is-s1 { background: #94a3b8; }
+.sqx-bb .sqx-bb-hero .sqx-bb-ebb-dot.is-s2 { background: #d9b264; }
+.sqx-bb .sqx-bb-hero .sqx-bb-ebb-dot.is-s3 { background: #60a5fa; }
+.sqx-bb .sqx-bb-hero .sqx-bb-ebb-dot.is-s4 { background: #34d399; }
+
+/* 紧凑白瓷五项专项练习（行高 46px >= 44px 触控） */
+.sqx-bb .sqx-bb-modes-wrap { padding: 2px 16px 0; gap: 7px; }
+.sqx-bb .sqx-bb-sec-title { font-size: 12.5px; font-weight: 600; color: #5c6270; }
+.sqx-bb .sqx-bb-sec-meta { font-size: 12px; color: #6e7482; }
+.sqx-bb .sqx-bb-mode-list { border-radius: 18px; background: #ffffff; border: 1px solid rgba(20, 21, 24, 0.065); box-shadow: 0 2px 10px rgba(20, 21, 24, 0.035); }
+.sqx-bb .sqx-bb-mode-row { min-height: 46px; padding: 0 14px; gap: 11px; color: #141518; }
+.sqx-bb .sqx-bb-mode-row + .sqx-bb-mode-row::before { left: 45px; background: rgba(20, 21, 24, 0.065); }
+.sqx-bb .sqx-bb-mode-row:active { background: #f5f5f7; }
+.sqx-bb .sqx-bb-mode-row-ico { color: #3a3f4b; }
+.sqx-bb .sqx-bb-mode-row-title { font-size: 14.5px; font-weight: 500; color: #141518; }
+.sqx-bb .sqx-bb-mode-row-cnt { font-size: 13px; color: #5c6270; }
+.sqx-bb .sqx-bb-mode-row-chev { color: #8c929f; }
+
+/* 横向十关精瓷卡（紧凑、暖金细进度条、小字 >= 11px） */
+.sqx-bb .sqx-bb-stages-wrap { padding: 4px 0 0; gap: 7px; }
+.sqx-bb .sqx-bb-stages-wrap .sqx-bb-sec-head { padding: 0 20px; }
+.sqx-bb .sqx-bb-stages-rail { gap: 8px; padding: 2px 16px 6px; }
+.sqx-bb .sqx-bb-stage-chip { width: 148px; min-height: 92px; gap: 6px; padding: 11px 12px 10px; border-radius: 16px; background: #ffffff; border: 1px solid rgba(20, 21, 24, 0.065); box-shadow: 0 2px 8px rgba(20, 21, 24, 0.035); }
+.sqx-bb .sqx-bb-stage-no { font-size: 11px; color: #5c6270; }
+.sqx-bb .sqx-bb-stage-name { font-size: 13px; font-weight: 620; color: #141518; }
+.sqx-bb .sqx-bb-stage-model { padding: 2px 6px; border-radius: 5px; background: #f5f5f7; color: #505664; font-size: 11px; }
+.sqx-bb .sqx-bb-stage-frac { font-size: 11px; color: #6e7482; }
+.sqx-bb .sqx-bb-stage-bar { height: 2.5px; background: rgba(20, 21, 24, 0.075); }
+.sqx-bb .sqx-bb-stage-bar-fill { background: #d9b264; }
+.sqx-bb .sqx-bb-stage-chip.is-done { border-color: rgba(12, 110, 84, 0.28); }
+.sqx-bb .sqx-bb-stage-chip.is-done .sqx-bb-stage-bar-fill { background: #0c6e54; }
+
+/* 深色模式 ([data-theme="dark"]) — 保持克制黑曜石与单一白底按钮 */
+[data-theme="dark"] .sqx-bb { background: #0d0e11; color: #f5f5f7; }
+[data-theme="dark"] .sqx-bb .sqx-bb-top-date, [data-theme="dark"] .sqx-bb .sqx-bb-sec-title, [data-theme="dark"] .sqx-bb .sqx-bb-sec-meta { color: rgba(245, 245, 247, 0.62); }
+[data-theme="dark"] .sqx-bb .sqx-bb-icon-btn { color: rgba(245, 245, 247, 0.78); }
+[data-theme="dark"] .sqx-bb .sqx-bb-icon-btn:hover, [data-theme="dark"] .sqx-bb .sqx-bb-icon-btn:active { background: rgba(255, 255, 255, 0.09); color: #f5f5f7; }
+[data-theme="dark"] .sqx-bb .sqx-bb-icon-btn.is-running { background: rgba(217, 178, 100, 0.16); color: #d9b264; }
+[data-theme="dark"] .sqx-bb .sqx-bb-path-bar { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.06); }
+[data-theme="dark"] .sqx-bb .sqx-bb-path-pill { color: rgba(245, 245, 247, 0.62); }
+[data-theme="dark"] .sqx-bb .sqx-bb-path-pill.is-active { background: #23262d; color: #f5f5f7; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 1px 3px rgba(0, 0, 0, 0.35); }
+[data-theme="dark"] .sqx-bb .sqx-bb-hero { background: linear-gradient(180deg, #1a1c22 0%, #141518 100%); border-color: rgba(255, 255, 255, 0.11); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+:root[data-theme="dark"] .sqx-bb .sqx-bb-silk-backdrop { opacity: 0.78; }
+[data-theme="dark"] .sqx-bb .sqx-bb-cta { background: #f5f5f7; color: #141518; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+[data-theme="dark"] .sqx-bb .sqx-bb-cta:hover, [data-theme="dark"] .sqx-bb .sqx-bb-cta:active { background: #e6e7eb; }
+[data-theme="dark"] .sqx-bb .sqx-bb-mode-list, [data-theme="dark"] .sqx-bb .sqx-bb-stage-chip { background: #16181d; border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24); }
+[data-theme="dark"] .sqx-bb .sqx-bb-mode-row, [data-theme="dark"] .sqx-bb .sqx-bb-mode-row-title, [data-theme="dark"] .sqx-bb .sqx-bb-stage-name { color: #f5f5f7; }
+[data-theme="dark"] .sqx-bb .sqx-bb-mode-row + .sqx-bb-mode-row::before { background: rgba(255, 255, 255, 0.075); }
+[data-theme="dark"] .sqx-bb .sqx-bb-mode-row:active { background: rgba(255, 255, 255, 0.06); }
+[data-theme="dark"] .sqx-bb .sqx-bb-mode-row-ico { color: rgba(245, 245, 247, 0.78); }
+[data-theme="dark"] .sqx-bb .sqx-bb-mode-row-cnt, [data-theme="dark"] .sqx-bb .sqx-bb-stage-no, [data-theme="dark"] .sqx-bb .sqx-bb-stage-frac { color: rgba(245, 245, 247, 0.62); }
+[data-theme="dark"] .sqx-bb .sqx-bb-stage-model { background: rgba(255, 255, 255, 0.07); color: rgba(245, 245, 247, 0.76); }
+[data-theme="dark"] .sqx-bb .sqx-bb-stage-bar { background: rgba(255, 255, 255, 0.10); }
+[data-theme="dark"] .sqx-bb .sqx-bb-stage-chip.is-done { border-color: rgba(52, 211, 153, 0.34); }
+[data-theme="dark"] .sqx-bb .sqx-bb-stage-chip.is-done .sqx-bb-stage-bar-fill { background: #34d399; }
+
+/* 360px / 390px / 430px 断点微调（保持零溢出与 >= 44px 触控） */
+@media (max-width: 374px) {
+  .sqx-bb { gap: 10px; padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .sqx-bb .sqx-bb-topbar, .sqx-bb .sqx-bb-path-wrap, .sqx-bb .sqx-bb-modes-wrap { padding-left: 14px; padding-right: 14px; }
+  .sqx-bb .sqx-bb-path-pill { font-size: 11.5px; padding: 0 3px; }
+  .sqx-bb .sqx-bb-hero { margin: 0 14px; padding: 16px 14px 13px; gap: 12px; }
+  .sqx-bb .sqx-bb-counter-num { font-size: 34px; }
+  .sqx-bb .sqx-bb-mode-row { padding: 0 12px; } .sqx-bb .sqx-bb-mode-row + .sqx-bb-mode-row::before { left: 43px; }
+  .sqx-bb .sqx-bb-stages-wrap .sqx-bb-sec-head { padding: 0 18px; } .sqx-bb .sqx-bb-stages-rail { padding-left: 14px; padding-right: 14px; }
+  .sqx-bb .sqx-bb-stage-chip { width: 140px; min-height: 90px; }
+}
+@media (min-width: 414px) { .sqx-bb .sqx-bb-hero { padding: 20px 18px 16px; } .sqx-bb .sqx-bb-stage-chip { width: 156px; } }

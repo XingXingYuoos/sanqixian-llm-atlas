@@ -1,5 +1,5 @@
-/* 三七弦 · 大模型展廊 — 原生双端离线缓存 Service Worker (v2.6.3) */
-const CACHE_NAME = 'sqx-client-v2-6-3';
+/* 三七弦 · 大模型展廊 — 原生双端离线缓存 Service Worker (v2.6.4) */
+const CACHE_NAME = 'sqx-client-v2-6-4';
 const CORE_ASSETS = [
   './',
   './manifest.webmanifest',

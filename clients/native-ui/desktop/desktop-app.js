@@ -2188,9 +2188,22 @@
     }
 
     /* ---------- 分屏控制 ---------- */
+    // Keep the user's divider position per task, without persisting preview state.
+    const taskWidths = new Map();
+    const initialWidth = { flashcards: 37, arena: 38, benchmarks: 62 };
+    let splitTask = '';
+    function applyTaskWidth(key) {
+      if (splitTask === key) return;
+      if (st.splitSpring) st.splitSpring.stop();
+      if (splitTask) taskWidths.set(splitTask, st.splitPct);
+      splitTask = key;
+      workspaceEl.dataset.task = key;
+      applySplitPct(taskWidths.get(key) || initialWidth[key] || DEFAULT_SPLIT_PCT);
+    }
+
     function applySplitPct(pct) {
       st.splitPct = clamp(pct, MIN_SPLIT_PCT, MAX_SPLIT_PCT);
-      rootEl.style.setProperty('--split-left', `${st.splitPct.toFixed(2)}%`);
+      workspaceEl.style.setProperty('--split-left', `${st.splitPct.toFixed(2)}%`);
       dividerEl.setAttribute('aria-valuenow', String(Math.round(st.splitPct)));
       hydrateSlidingSegs(rootEl);
     }
@@ -2210,11 +2223,11 @@
           damping: 28,
           mass: 1,
           onUpdate: (v) => applySplitPct(v),
-          onRest: () => applySplitPct(DEFAULT_SPLIT_PCT),
+          onRest: () => applySplitPct(initialWidth[splitTask] || DEFAULT_SPLIT_PCT),
         });
-        st.splitSpring.setTarget(DEFAULT_SPLIT_PCT);
+        st.splitSpring.setTarget(initialWidth[splitTask] || DEFAULT_SPLIT_PCT);
       } else {
-        applySplitPct(DEFAULT_SPLIT_PCT);
+        applySplitPct(initialWidth[splitTask] || DEFAULT_SPLIT_PCT);
       }
     }
 
@@ -4993,6 +5006,7 @@
     }
 
     function renderVramMode() {
+      applyTaskWidth(st.vramSubTab === 'bench' ? 'benchmarks' : 'vram');
       if (st.vramSubTab === 'bench') {
         renderBenchmarks();
       } else {
@@ -5376,6 +5390,13 @@
       return rows;
     }
 
+    leftPane.addEventListener('keydown', (e) => {
+      if (!e.target.matches('tr[data-bench-pick]') || !['Enter',' '].includes(e.key)) return;
+      e.preventDefault();
+      const key = e.target.dataset.benchPick;
+      e.target.click();
+      leftPane.querySelector('tr[data-bench-pick="' + CSS.escape(key) + '"]')?.focus({preventScroll:true});
+    });
     function renderBenchmarks() {
       const rows = getFilteredBenchmarks();
       const selected = rows.find((r) => r.key === st.benchSelectedKey) || rows[0] || benchmarks[0] || null;
@@ -5401,7 +5422,7 @@
         </div>
 
         <div class="sqx-dt-scroll" style="flex:1 1 auto;">
-          <table class="sqx-dt-bench-table">
+          <table class="sqx-dt-bench-table" aria-label="前沿指标榜单">
             <thead>
               <tr>
                 <th style="width:34px;">#</th>
@@ -5422,7 +5443,7 @@
                   const sweNum = parseNumeric(r.swe);
                   const isAct = selected && r.key === selected.key;
                   return `
-                    <tr class="${isAct ? 'is-active' : ''}" data-bench-pick="${esc(r.key)}">
+                    <tr class="${isAct ? 'is-active' : ''}" tabindex="0" data-bench-pick="${esc(r.key)}">
                       <td class="font-mono" style="color:var(--n-ink-4);">${idx + 1}</td>
                       <td>
                         <div style="display:flex;align-items:center;gap:6px;min-width:0;">
@@ -6087,6 +6108,7 @@
 
     /* ---------- 总渲染调度 ---------- */
     function renderWorkspace() {
+      applyTaskWidth(st.mode === 'vram' && st.vramSubTab === 'bench' ? 'benchmarks' : st.mode);
       const isArenaCatalog = st.mode === 'arena' && !st.opDetailOpen;
       const isArenaDetail = st.mode === 'arena' && st.opDetailOpen;
       const isCustom = Boolean(CUSTOM_MODE_SET[st.mode]) || isArenaCatalog;

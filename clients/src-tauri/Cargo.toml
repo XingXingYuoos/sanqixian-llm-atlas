@@ -1,6 +1,6 @@
 [package]
 name = "sanqixian_llm_gallery"
-version = "1.0.2"
+version = "1.0.4"
 description = "三七弦 · 大模型展廊（LLM GALLERY）桌面与移动客户端"
 authors = ["Jinyang Li · 三七弦"]
 edition = "2021"

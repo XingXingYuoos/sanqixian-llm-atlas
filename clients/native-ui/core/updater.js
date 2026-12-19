@@ -18,7 +18,7 @@
   var OFFLINE_ERROR_NOTE = '当前离线或网络波动，稍后可再检查';
   var ANDROID_DOWNLOAD_NOTE = '正在拉起系统下载新版安装包，完成后点击「更新」即可覆盖升级';
 
-  var _initialVersion = String((global && global.SQX_APP_VERSION) || '1.0.2').trim() || '1.0.2';
+  var _initialVersion = String((global && global.SQX_APP_VERSION) || '1.0.4').trim() || '1.0.4';
   var _runtimePlatform = '';
   var _runtimeArch = '';
   var _nativeDesktopReady = false;

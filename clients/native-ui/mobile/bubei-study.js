@@ -2584,7 +2584,7 @@
 
         /* 第二段：唯一核心行动卡（四角色波动丝弦罗盘底纹 + 今日新学 / 待复习 + 纯粹主按钮 + 零态克制记忆曲线） */
         '<section class="sqx-bb-hero" aria-label="今日待学计划">' +
-          '<div class="sqx-bb-silk-backdrop" data-slot="bb-silk-banner" aria-hidden="true">' + renderSilkBannerSafe(activeRoleId, isDark) + '</div>' +
+          '<div class="sqx-bb-silk-backdrop" data-slot="bb-silk-banner" aria-hidden="true">' + renderSilkBannerSafe(activeRoleId, true) + '</div>' +
           '<div class="sqx-bb-counters">' +
             '<button type="button" class="sqx-bb-counter" data-bb-action="start-new" aria-label="今日新学 ' + plan.newRemaining + ' 项">' +
               '<span class="sqx-bb-counter-label">今日新学</span>' +
@@ -2686,7 +2686,7 @@
         }
       } catch (_) {}
       if (!silkSynced) {
-        silkHost.innerHTML = renderSilkBannerSafe(resolvedRole, getThemeSafe() === 'dark');
+        silkHost.innerHTML = renderSilkBannerSafe(resolvedRole, true);
       }
 
       /* 3. 重新计算今日计划与十关进度并原地同步 DOM */

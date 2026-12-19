@@ -161,7 +161,7 @@
   }
 
   /* ==================== 1. 五栏定义、角色、段位与官方方章微标 ==================== */
-  var DEFAULT_APP_VERSION = '1.0.2';
+  var DEFAULT_APP_VERSION = '1.0.4';
 
   var TABS = [
     { key: 'hub',       navLabel: '学习', title: '学习' },
